@@ -13,6 +13,9 @@ versionierte `__pycache__/*.pyc` aus dem Index entfernt.
 
 ## res/-Ordner
 
+- Seit 2026-11-28 liegen die Original-Dateien von Line 6 (POD Go Edit, ~46 MB) lokal
+  in `res/`. Der Ordner bleibt **nur lokal**: per `/res/` in `.gitignore` ausgeschlossen,
+  darf nie committet/gepusht werden (kein `git add -f`).
 - `/res/` war schon in `.gitignore` und war **nie** in der Git-Historie → nichts davon auf GitHub.
 - Rust-App findet res/ zur Laufzeit: Einstellung (File → Settings) → `$OPENPODGO_RES`
   → `res/` neben dem Programm / darüber → aktuelles Verzeichnis / darüber

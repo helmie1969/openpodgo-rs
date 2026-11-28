@@ -24,7 +24,10 @@ Rust-Port" means continuing with its "Offen" list.
 
 ## Sandbox / cloud sessions
 
-The sandbox has **no pedal, no USB device, no MIDI, no display and no `res/`**.
+The sandbox has **no pedal, no USB device, no MIDI and no display**.
+The original Line 6 POD Go Edit resources are present locally in `res/`
+(git-ignored via `/res/` in `.gitignore`) — they must **never** be committed,
+pushed or uploaded to GitHub (no `git add -f`, no copies elsewhere in the repo).
 Everything that can be checked there is offline:
 
 ```bash
