@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::assets::{Assets, BYPASS_TINT};
 use crate::theme;
 use crate::worker::{Cmd, Msg, Op, Worker};
+use crate::zoom;
 
 const SETTINGS_KEY: &str = "openpodgo.settings";
 
@@ -34,16 +35,22 @@ const REREAD_DELAY: Duration = Duration::from_millis(500);
 type Action = Box<dyn FnOnce(&mut PodGoApp)>;
 
 /// Persisted user settings.
+///
+/// `#[serde(default)]`: settings stored by an older version (missing fields)
+/// still load; only the missing fields take their default.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     /// Explicit POD Go Edit `res/` folder (None = auto-detect).
     pub res_dir: Option<PathBuf>,
     pub live_sync: bool,
+    /// GUI zoom factor (1.0 = system scaling), see [`zoom`].
+    pub zoom: f32,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { res_dir: None, live_sync: true }
+        Self { res_dir: None, live_sync: true, zoom: zoom::DEFAULT }
     }
 }
 
@@ -104,6 +111,8 @@ pub struct PodGoApp {
 
     confirm: Option<Pending>,
     show_settings: bool,
+    /// Zoom slider value (percent) while it is being dragged; applied on release.
+    zoom_edit: Option<f32>,
     show_about: bool,
     show_footswitches: bool,
     /// Rename of a whole footswitch: `(target, text)`.
@@ -122,6 +131,7 @@ impl PodGoApp {
         log::info!("POD Go Edit resources: {}", res_dir.as_ref().map(|p| p.display().to_string()).unwrap_or("not found (placeholders)".into()));
         let assets = Assets::new(res_dir);
         theme::apply(&cc.egui_ctx);
+        cc.egui_ctx.set_zoom_factor(zoom::sanitize(settings.zoom));
         install_fonts(&cc.egui_ctx, &assets);
         let worker = Worker::spawn(cc.egui_ctx.clone());
         worker.send(Cmd::SetLiveSync(settings.live_sync));
@@ -155,6 +165,7 @@ impl PodGoApp {
             reread_to_slot: None,
             confirm: None,
             show_settings: false,
+            zoom_edit: None,
             show_about: false,
             show_footswitches: false,
             rename_target: None,
@@ -659,6 +670,7 @@ impl eframe::App for PodGoApp {
         self.drain_messages();
         self.tick_timers(&ctx);
         self.shortcuts(&ctx);
+        self.sync_zoom(&ctx);
 
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
@@ -674,6 +686,17 @@ impl eframe::App for PodGoApp {
 }
 
 impl PodGoApp {
+    /// Keep the zoom inside `zoom::MIN..=MAX` and mirror it into the settings,
+    /// so that egui's built-in Ctrl +/−/0 zoom is limited and persisted too.
+    fn sync_zoom(&mut self, ctx: &egui::Context) {
+        let current = ctx.zoom_factor();
+        let wanted = zoom::sanitize(current);
+        if wanted != current {
+            ctx.set_zoom_factor(wanted);
+        }
+        self.settings.zoom = wanted;
+    }
+
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
@@ -1458,6 +1481,33 @@ impl PodGoApp {
             let mut open = true;
             let mut reload = false;
             egui::Window::new("Settings").collapsible(false).default_width(520.0).open(&mut open).show(ctx, |ui| {
+                ui.heading("Display");
+                ui.horizontal(|ui| {
+                    ui.label("Zoom");
+                    let current = zoom::percent(ui.ctx().zoom_factor()) as f32;
+                    let mut pct = self.zoom_edit.unwrap_or(current);
+                    let range = zoom::percent(zoom::MIN) as f32..=zoom::percent(zoom::MAX) as f32;
+                    let step = zoom::percent(zoom::STEP) as f64;
+                    let r = ui.add(egui::Slider::new(&mut pct, range).step_by(step).suffix(" %"));
+                    // Apply on release only: zooming while dragging would move
+                    // the slider away under the mouse.
+                    if r.drag_stopped() {
+                        ui.ctx().set_zoom_factor(zoom::sanitize(pct / 100.0));
+                        self.zoom_edit = None;
+                    } else if r.dragged() {
+                        self.zoom_edit = Some(pct);
+                    } else if r.changed() {
+                        ui.ctx().set_zoom_factor(zoom::sanitize(pct / 100.0));
+                        self.zoom_edit = None;
+                    }
+                    let not_default = ui.ctx().zoom_factor() != zoom::DEFAULT;
+                    if ui.add_enabled(not_default, egui::Button::new("Reset (100 %)")).clicked() {
+                        ui.ctx().set_zoom_factor(zoom::DEFAULT);
+                        self.zoom_edit = None;
+                    }
+                });
+                ui.label(RichText::new("Shortcuts: Ctrl + (zoom in), Ctrl − (zoom out), Ctrl 0 (reset)").small().color(theme::LABEL));
+                ui.separator();
                 ui.heading("POD Go Edit resources (res/)");
                 ui.label(
                     "Icons, artwork and fonts of the official POD Go Edit are proprietary and are not part of \
@@ -1764,4 +1814,28 @@ fn fmt_g4(x: f64) -> String {
     let decimals = (3 - mag).clamp(0, 6) as usize;
     let s = format!("{x:.decimals$}");
     if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_settings_without_zoom_load_with_default() {
+        // Settings as stored before the zoom option existed.
+        let old = r#"{"res_dir":"/home/user/res","live_sync":false}"#;
+        let s: Settings = serde_json::from_str(old).expect("old settings must still load");
+        assert_eq!(s.res_dir, Some(PathBuf::from("/home/user/res")));
+        assert!(!s.live_sync);
+        assert_eq!(s.zoom, zoom::DEFAULT);
+    }
+
+    #[test]
+    fn settings_roundtrip_keeps_zoom() {
+        let s = Settings { zoom: 1.5, ..Settings::default() };
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.zoom, 1.5);
+        assert_eq!(back.res_dir, None);
+        assert!(back.live_sync);
+    }
 }

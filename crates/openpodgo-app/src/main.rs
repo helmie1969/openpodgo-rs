@@ -4,6 +4,7 @@ mod app;
 mod assets;
 mod theme;
 mod worker;
+mod zoom;
 
 fn main() -> eframe::Result {
     env_logger::Builder::from_env(env_logger::Env::default().filter_or("PODGO_LOGLEVEL", "info")).init();
