@@ -44,9 +44,10 @@ cargo run -p openpodgo-app --release            # run from the checkout
 cargo run -p openpodgo-app -- preset.pgp        # open a preset file
 cargo test --workspace                          # offline tests (no pedal needed)
 
-# install for the current user (binary in ~/.cargo/bin) + menu entry
+# install for the current user (binary in ~/.cargo/bin) + menu entry + icon
 cargo install --path crates/openpodgo-app
 cp packaging/openpodgo.desktop ~/.local/share/applications/
+install -Dm644 packaging/openpodgo.svg ~/.local/share/icons/hicolor/scalable/apps/openpodgo.svg
 ```
 
 ### USB access without sudo

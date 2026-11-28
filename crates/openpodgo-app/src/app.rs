@@ -461,15 +461,21 @@ impl PodGoApp {
         }
     }
 
+    // Undo/redo restore the whole body, so the pedal is synced with a full
+    // blob dump (op 21) — the same debounced write as move/bypass/clear. The
+    // Python original only changed the UI here and left the pedal diverged.
+    // Rapid Ctrl+Z presses re-arm the timer, so only the final state is sent.
     fn undo(&mut self) {
         if self.editor.as_mut().is_some_and(PresetEditor::undo) {
             self.modified = true;
+            self.request_chain_write();
         }
     }
 
     fn redo(&mut self) {
         if self.editor.as_mut().is_some_and(PresetEditor::redo) {
             self.modified = true;
+            self.request_chain_write();
         }
     }
 

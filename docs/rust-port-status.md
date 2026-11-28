@@ -43,6 +43,17 @@ Abweichungen vom Python-Original (bewusst):
 - Ohne MIDI: Preset-Wechsel per Vendor-Op `change_preset` als Fallback.
 - `serde_json` mit `float_roundtrip` (sonst 1-ULP-Fehler beim .pgp-Parsen).
 
+## Erledigt in Sitzung 3 (2026-11-28)
+
+- Eigenes Repo helmie1969/openpodgo-rs, Daten per `tools/sync-from-python.sh`.
+- Undo/Redo synchronisiert jetzt zum Pedal: beide stoßen denselben
+  entprellten Ketten-Dump (op 21) an wie Verschieben/Bypass/Löschen
+  (Python-Original: nur UI). Noch nicht am Pedal getestet.
+- Eigenes App-Icon (`packaging/openpodgo.svg`, Signalkette; Fenster-Icon als
+  eingebettetes PNG `crates/openpodgo-app/assets/icon-256.png`, Desktop-Datei
+  `Icon=openpodgo`). PNG neu erzeugen:
+  `rsvg-convert -w 256 -h 256 packaging/openpodgo.svg -o crates/openpodgo-app/assets/icon-256.png`
+
 ## Erledigt in Sitzung 2
 
 - Clippy komplett sauber (CI prüft mit `-D warnings`).
@@ -58,11 +69,9 @@ Abweichungen vom Python-Original (bewusst):
 1. UI-Interaktionen manuell testen (Klicks, Drag&Drop, Modellwahl, Dialoge,
    FS-Fenster) – auf Wayland nicht automatisierbar.
 2. **Hardware-Test mit Pedal** (Verbinden, Presets, set_param, Modelltausch,
-   Verschieben, Speichern, Live-Sync, Import, Controller Min/Max).
-3. Undo/Redo synchronisiert (wie im Python-Original) nicht zum Pedal – evtl.
-   nach Undo einen Ketten-Dump (op 21) auslösen.
-4. Eigenes App-Icon (derzeit Systemicon `audio-card`).
-5. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
+   Verschieben, Speichern, Live-Sync, Import, Controller Min/Max,
+   **Undo/Redo-Sync**).
+3. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
 ## Befehle

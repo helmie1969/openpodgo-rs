@@ -7,10 +7,14 @@ mod worker;
 
 fn main() -> eframe::Result {
     env_logger::Builder::from_env(env_logger::Env::default().filter_or("PODGO_LOGLEVEL", "info")).init();
+    // Window icon (X11). On Wayland the compositor takes the icon from the
+    // .desktop entry matching the app id, see packaging/.
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png")).expect("embedded icon is a valid PNG");
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("openpodgo")
             .with_app_id("openpodgo")
+            .with_icon(icon)
             .with_inner_size([1360.0, 900.0])
             .with_min_inner_size([960.0, 600.0]),
         ..Default::default()

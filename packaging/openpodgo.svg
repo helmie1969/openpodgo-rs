@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- openpodgo app icon: a signal chain of effect blocks (original artwork, MIT). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2d31"/>
+      <stop offset="1" stop-color="#18191b"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="48" fill="url(#bg)" stroke="#3a3f47" stroke-width="4"/>
+
+  <!-- signal line -->
+  <path d="M34 128 H222" stroke="#9aa0a8" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- input / output jacks -->
+  <circle cx="34" cy="128" r="10" fill="#18191b" stroke="#c9cdd3" stroke-width="6"/>
+  <circle cx="222" cy="128" r="10" fill="#18191b" stroke="#c9cdd3" stroke-width="6"/>
+
+  <!-- blocks -->
+  <rect x="58" y="104" width="40" height="48" rx="9" fill="#4a90d9"/>
+  <rect x="108" y="92" width="40" height="72" rx="10" fill="#f5a623"/>
+  <rect x="158" y="104" width="40" height="48" rx="9" fill="#5cb85c"/>
+
+  <!-- knob marks on the active (amber) block -->
+  <circle cx="128" cy="112" r="6" fill="#18191b"/>
+  <circle cx="128" cy="144" r="6" fill="#18191b"/>
+
+  <!-- footswitch row -->
+  <circle cx="84" cy="196" r="9" fill="#c9cdd3"/>
+  <circle cx="128" cy="196" r="9" fill="#f5a623"/>
+  <circle cx="172" cy="196" r="9" fill="#c9cdd3"/>
+
+  <!-- waveform above the chain -->
+  <path d="M84 62 q11 -18 22 0 t22 0 t22 0 t22 0" fill="none" stroke="#c9cdd3" stroke-width="6" stroke-linecap="round"/>
+</svg>
