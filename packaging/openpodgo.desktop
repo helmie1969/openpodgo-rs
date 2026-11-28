@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=openpodgo
+GenericName=POD Go Editor
+Comment=Open-source editor for the Line 6 POD Go
+Exec=openpodgo %f
+Icon=audio-card
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=POD Go;Line 6;guitar;preset;editor;
+StartupWMClass=openpodgo

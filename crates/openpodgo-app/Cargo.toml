@@ -1,0 +1,23 @@
+[package]
+name = "openpodgo-app"
+description = "Linux desktop editor for the Line 6 POD Go (egui)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "openpodgo"
+path = "src/main.rs"
+
+[dependencies]
+openpodgo-core.workspace = true
+log.workspace = true
+serde_json.workspace = true
+eframe = { version = "0.37", features = ["persistence"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+env_logger = "0.11"

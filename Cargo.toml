@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["crates/openpodgo-core", "crates/openpodgo-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/helmie1969/openpodgo-rs"
+rust-version = "1.88"
+
+[workspace.dependencies]
+openpodgo-core = { path = "crates/openpodgo-core" }
+log = "0.4"
+thiserror = "2"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+
+[profile.release]
+lto = "thin"
+strip = true

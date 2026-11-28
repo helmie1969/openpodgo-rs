@@ -1,0 +1,17 @@
+[package]
+name = "openpodgo-core"
+description = "Protocol, preset decoding and editing for the Line 6 POD Go (USB vendor protocol)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+log.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true
+rmp = "0.8"
+rmpv = "1"
+rusb = "0.9"
+crc32fast = "1"

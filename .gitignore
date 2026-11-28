@@ -1,0 +1,20 @@
+# Cargo build output
+/target/
+
+# Python cache (tools/gen_golden.py)
+__pycache__/
+*.py[cod]
+
+# Proprietary POD Go Edit resources — user-supplied, never redistributed.
+# The app loads them at runtime (see README for the search order).
+/res/
+/res-*/
+
+# Reverse-engineering captures — local only, not published.
+/captures/
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

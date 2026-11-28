@@ -1,0 +1,75 @@
+# Rust-Portierung – Entwicklungsstand (2026-11-27, Sitzung 2)
+
+Ziel: openpodgo nach Rust portieren + Linux-Desktop-App (egui/eframe 0.37).
+Entscheidungen: **egui/eframe**, **Cargo-Workspace parallel zum Python-Code**
+(Python bleibt Referenz/Testorakel bis zur Parität).
+
+## Stand
+
+Seit 2026-11-28 eigenes Repo **helmie1969/openpodgo-rs** (vorher `crates/` im Fork
+helmie1969/openpodgo, Commit cfefc05). Python-Referenz: https://github.com/agarat/openpodgo
+Dabei: `.gitignore` um `/target/` und `/res-*/` ergänzt; 13 versehentlich
+versionierte `__pycache__/*.pyc` aus dem Index entfernt.
+
+## res/-Ordner
+
+- `/res/` war schon in `.gitignore` und war **nie** in der Git-Historie → nichts davon auf GitHub.
+- Rust-App findet res/ zur Laufzeit: Einstellung (File → Settings) → `$OPENPODGO_RES`
+  → `res/` neben dem Programm / darüber → aktuelles Verzeichnis / darüber
+  → `~/.local/share/openpodgo/res`. Ohne res/: eingebettete eigene Platzhalter.
+
+## Fertig
+
+`crates/openpodgo-core` (Bibliothek, 1:1-Port): `mp` (Python-kompatibler
+MessagePack-Encoder), `usb_transport` (rusb, `Transport`-Trait), `packets`,
+`session`, `device` (`PodGo<T>`), `preset`, `l6helix`, `catalog` (JSON aus
+`data/` per `include_str!`, Kopie aus openpodgo), `editor` (inkl. Undo, FS/Controller,
+.pgp Import/Export), `notifications`, `midi` (amidi), `res`.
+
+Tests: 38 grün (`cargo test --workspace`)
+- `tests/parity.rs`: byte-genaue Parität mit Python über Golden-Files
+  (`crates/openpodgo-core/tests/golden/`, erzeugt mit
+  `tools/sync-from-python.sh ../openpodgo`)
+- `tests/device_mock.rs`: Sessions/Cursor/Retry/Events gegen simuliertes Pedal
+
+`crates/openpodgo-app` (Binary `openpodgo`): Librarian, Toolbar, Signalkette
+(Drag&Drop, Kontextmenü, Doppelklick = Bypass), Inspector (Parameter, Modell-
+Auswahl), Settings/About, Live-Sync über einen Geräte-Thread, `openpodgo datei.pgp`.
+Offline-Start + Screenshots mit und ohne res/ geprüft.
+
+Abweichungen vom Python-Original (bewusst):
+- .pgp-Import: Blob wird erst per op 21 aufs Pedal geschrieben, dann gespeichert
+  (Python speicherte nur den alten Edit-Buffer – Bug) + Rückfrage vor dem Überschreiben.
+- Ohne MIDI: Preset-Wechsel per Vendor-Op `change_preset` als Fallback.
+- `serde_json` mit `float_roundtrip` (sonst 1-ULP-Fehler beim .pgp-Parsen).
+
+## Erledigt in Sitzung 2
+
+- Clippy komplett sauber (CI prüft mit `-D warnings`).
+- CI: `.github/workflows/ci.yml` (clippy + tests, libusb-1.0-0-dev).
+- Doku: README (mit Verweis auf openpodgo) + res/-Suchreihenfolge, CLAUDE.md.
+- `packaging/openpodgo.desktop` (Menüeintrag, öffnet .pgp per `%f`).
+- Bypass/Control-Panel: Controller-Zeile pro Parameter (EXP 1/2, Min/Max,
+  entfernen) und Fenster „Footswitch assignments“ (Toolbar-Button „FS“:
+  pro Schalter umbenennen/zurücksetzen, LED-Farbe, Zuweisungen entfernen).
+
+## Offen / nächste Schritte
+
+1. UI-Interaktionen manuell testen (Klicks, Drag&Drop, Modellwahl, Dialoge,
+   FS-Fenster) – auf Wayland nicht automatisierbar.
+2. **Hardware-Test mit Pedal** (Verbinden, Presets, set_param, Modelltausch,
+   Verschieben, Speichern, Live-Sync, Import, Controller Min/Max).
+3. Undo/Redo synchronisiert (wie im Python-Original) nicht zum Pedal – evtl.
+   nach Undo einen Ketten-Dump (op 21) auslösen.
+4. Eigenes App-Icon (derzeit Systemicon `audio-card`).
+5. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
+   (bleiben vorerst Python).
+
+## Befehle
+
+```bash
+cargo test --workspace
+cargo run -p openpodgo-app --release            # App starten
+cargo run -p openpodgo-app -- tests/fixtures/spec02_a.pgp
+PODGO_LOGLEVEL=debug cargo run -p openpodgo-app # Protokoll-Log
+```
