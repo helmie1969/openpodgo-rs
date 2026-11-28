@@ -29,7 +29,7 @@ MessagePack-Encoder), `usb_transport` (rusb, `Transport`-Trait), `packets`,
 `data/` per `include_str!`, Kopie aus openpodgo), `editor` (inkl. Undo, FS/Controller,
 .pgp Import/Export), `notifications`, `midi` (amidi), `res`.
 
-Tests: 38 grün (`cargo test --workspace`)
+Tests: 43 grün (`cargo test --workspace`, davon 5 im App-Crate)
 - `tests/parity.rs`: byte-genaue Parität mit Python über Golden-Files
   (`crates/openpodgo-core/tests/golden/`, erzeugt mit
   `tools/sync-from-python.sh ../openpodgo`)
@@ -57,6 +57,16 @@ Abweichungen vom Python-Original (bewusst):
   `Icon=openpodgo`). PNG neu erzeugen:
   `rsvg-convert -w 256 -h 256 packaging/openpodgo.svg -o crates/openpodgo-app/assets/icon-256.png`
 
+## Erledigt in Sitzung 4 (2026-11-28)
+
+- `res/` mit den Line-6-Originaldateien liegt lokal (nur lokal, git-ignoriert), PR #1.
+- GUI-Zoom (Issue #2): File → Settings → „Display“, Regler 75–250 % in
+  5-%-Schritten (wirkt beim Loslassen), „Reset (100 %)“, Strg +/−/0.
+  Wert in `Settings.zoom` gespeichert; `Settings` hat jetzt `#[serde(default)]`,
+  ältere gespeicherte Einstellungen laden weiter. Logik in
+  `crates/openpodgo-app/src/zoom.rs` (Unit-Tests), erste Tests im App-Crate.
+  **Noch nicht am Bildschirm geprüft.**
+
 ## Erledigt in Sitzung 2
 
 - Clippy komplett sauber (CI prüft mit `-D warnings`).
@@ -71,10 +81,13 @@ Abweichungen vom Python-Original (bewusst):
 
 1. UI-Interaktionen manuell testen (Klicks, Drag&Drop, Modellwahl, Dialoge,
    FS-Fenster) – auf Wayland nicht automatisierbar.
-2. **Hardware-Test mit Pedal** (Verbinden, Presets, set_param, Modelltausch,
+2. **GUI-Zoom am Host prüfen** (Issue #2): Regler auf 150 % → wirkt erst beim
+   Loslassen; Reset; Neustart behält den Wert; Strg +/−/0 inkl. Grenzen 75/250 %;
+   Kürzel-Hinweis im Dialog.
+3. **Hardware-Test mit Pedal** (Verbinden, Presets, set_param, Modelltausch,
    Verschieben, Speichern, Live-Sync, Import, Controller Min/Max,
    **Undo/Redo-Sync**).
-3. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
+4. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
 ## Befehle
