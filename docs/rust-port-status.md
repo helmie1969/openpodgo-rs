@@ -96,6 +96,15 @@ Abweichungen vom Python-Original (bewusst):
   Home-Pfade geschwärzt) unter `docs/screenshots/`; README zeigt `user.png`
   oben und einen Abschnitt „Screenshots“ mit Hinweis auf die Platzhalter.
   Neue Screenshots nie mit Line-6-Artwork aus `res/` aufnehmen.
+- Deutsche Übersetzung (Issue #6): Modul `crates/openpodgo-app/src/i18n.rs`,
+  Texte in `crates/openpodgo-app/i18n/en.json` / `de.json` (139 Schlüssel,
+  per `include_str!` eingebettet). Settings → „Language“: System (Standard,
+  `LC_ALL` → `LC_MESSAGES` → `LANG`, `de*` → Deutsch) / English / Deutsch,
+  wirkt sofort, gespeichert in `Settings.language`. Tests prüfen gleiche
+  Schlüssel/Platzhalter und dass jeder im Code benutzte Schlüssel existiert.
+  Unübersetzt bleiben Modell-/Parameternamen, Kürzel, Kategorie-Reiter,
+  Pedal-Begriffe, LED-Farbnamen, Logs und angehängte technische Fehlertexte.
+  **Noch nicht am Bildschirm geprüft.**
 
 ## Erledigt in Sitzung 2
 
@@ -117,13 +126,19 @@ Abweichungen vom Python-Original (bewusst):
    Apply) → „custom folder“; ungültiger/leerer Pfad → rote Meldung +
    Platzhalter; Neustart behält Option und Pfad; alte Settings mit `res_dir`
    starten als „Custom folder“.
-3. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
+3. **Deutsche Übersetzung am Host prüfen** (Issue #6): Settings → Deutsch →
+   Menüs, Toolbar, Panels, Inspector, Modellauswahl, Dialoge (ungespeichert,
+   Import, Umbenennen, Speichern unter, Fußschalter, Über) und Statuszeile auf
+   Deutsch; zurück auf English; „System“ mit `LANG=de_AT.UTF-8` bzw.
+   `LANG=en_US.UTF-8`; Neustart behält Wahl; Toolbar bei 960 px Breite nicht
+   abgeschnitten; Fenster bleiben beim Sprachwechsel an ihrer Position.
+4. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
    set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
    Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
    Ergebnisse hier eintragen.
-4. Issue-Vorschlag (noch nicht angelegt): `res/`-Grafiken bei hohem Zoom in
+5. Issue-Vorschlag (noch nicht angelegt): `res/`-Grafiken bei hohem Zoom in
    höherer Auflösung laden.
-5. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
+6. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
 ## Befehle

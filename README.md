@@ -80,6 +80,23 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 Then replug the pedal. Only one program can hold the vendor interface, so close
 POD Go Edit / the Python openpodgo app while using this one.
 
+## Languages
+
+The app speaks English and German. Choose the language in *File → Settings →
+Language*: **System** (default) follows `LC_ALL` / `LC_MESSAGES` / `LANG`
+(German if it starts with `de`, otherwise English), or pick English or
+Deutsch directly. The change applies immediately.
+
+The texts live in one JSON file per language under
+[`crates/openpodgo-app/i18n/`](crates/openpodgo-app/i18n) (flat keys, named
+placeholders like `{name}`). To add a language, copy `en.json` to
+`<code>.json`, translate the values, and add a variant to `Lang` plus an
+entry to `LANGUAGES` in
+[`crates/openpodgo-app/src/i18n.rs`](crates/openpodgo-app/src/i18n.rs).
+`cargo test` checks that every language has exactly the keys and placeholders
+of `en.json`. Model and parameter names, block abbreviations and pedal terms
+(Preset, Snapshot, Factory/User, FS) stay as on the device.
+
 ## Icons & artwork
 
 openpodgo-rs ships **no** Line 6 / POD Go Edit artwork. Without it, the app
