@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::artwork::{self, ArtworkMode};
 use crate::assets::{Assets, BYPASS_TINT};
+use crate::i18n::{self, Lang, tr, trf};
 use crate::theme;
 use crate::worker::{Cmd, Msg, Op, Worker};
 use crate::zoom;
@@ -50,11 +51,13 @@ pub struct Settings {
     pub live_sync: bool,
     /// GUI zoom factor (1.0 = system scaling), see [`zoom`].
     pub zoom: f32,
+    /// UI language; `None` = follow the system locale, see [`i18n::effective`].
+    pub language: Option<Lang>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { res_dir: None, artwork_mode: None, live_sync: true, zoom: zoom::DEFAULT }
+        Self { res_dir: None, artwork_mode: None, live_sync: true, zoom: zoom::DEFAULT, language: None }
     }
 }
 
@@ -133,8 +136,9 @@ pub struct PodGoApp {
 impl PodGoApp {
     pub fn new(cc: &eframe::CreationContext<'_>, initial_file: Option<PathBuf>) -> Self {
         let settings: Settings = cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)).unwrap_or_default();
+        i18n::set_lang(i18n::effective(settings.language));
         let res_status = resolve_artwork(&settings);
-        log::info!("Line 6 artwork: {}", artwork::status_line(&res_status).1);
+        log::info!("Line 6 artwork: {}", artwork::status_line_in(Lang::En, &res_status).1);
         let assets = Assets::new(res_status.dir().map(Path::to_path_buf));
         theme::apply(&cc.egui_ctx);
         cc.egui_ctx.set_zoom_factor(zoom::sanitize(settings.zoom));
@@ -596,7 +600,7 @@ impl PodGoApp {
 
     fn reload_assets(&mut self, ctx: &egui::Context) {
         self.res_status = resolve_artwork(&self.settings);
-        log::info!("Line 6 artwork: {}", artwork::status_line(&self.res_status).1);
+        log::info!("Line 6 artwork: {}", artwork::status_line_in(Lang::En, &self.res_status).1);
         self.assets = Assets::new(self.res_status.dir().map(Path::to_path_buf));
         install_fonts(ctx, &self.assets);
     }
@@ -1592,10 +1596,26 @@ impl PodGoApp {
         if self.show_settings {
             let mut open = true;
             let mut reload = false;
-            egui::Window::new("Settings").collapsible(false).default_width(520.0).open(&mut open).show(ctx, |ui| {
-                ui.heading("Display");
+            let window = egui::Window::new(tr("settings.title")).id(egui::Id::unique("settings-window"));
+            window.collapsible(false).default_width(520.0).open(&mut open).show(ctx, |ui| {
+                ui.heading(tr("settings.language"));
+                let mut language = self.settings.language;
+                let system = i18n::system_lang(|n| std::env::var(n).ok());
+                let system_name = i18n::LANGUAGES.iter().find(|l| l.lang == system).map_or("", |l| l.native_name);
                 ui.horizontal(|ui| {
-                    ui.label("Zoom");
+                    ui.radio_value(&mut language, None, trf("settings.language_system", &[("lang", &system_name)]));
+                    for info in i18n::LANGUAGES {
+                        ui.radio_value(&mut language, Some(info.lang), info.native_name);
+                    }
+                });
+                if language != self.settings.language {
+                    self.settings.language = language;
+                    i18n::set_lang(i18n::effective(language));
+                }
+                ui.separator();
+                ui.heading(tr("settings.display"));
+                ui.horizontal(|ui| {
+                    ui.label(tr("settings.zoom"));
                     let current = zoom::percent(ui.ctx().zoom_factor()) as f32;
                     let mut pct = self.zoom_edit.unwrap_or(current);
                     let range = zoom::percent(zoom::MIN) as f32..=zoom::percent(zoom::MAX) as f32;
@@ -1613,31 +1633,24 @@ impl PodGoApp {
                         self.zoom_edit = None;
                     }
                     let not_default = ui.ctx().zoom_factor() != zoom::DEFAULT;
-                    if ui.add_enabled(not_default, egui::Button::new("Reset (100 %)")).clicked() {
+                    if ui.add_enabled(not_default, egui::Button::new(tr("settings.zoom_reset"))).clicked() {
                         ui.ctx().set_zoom_factor(zoom::DEFAULT);
                         self.zoom_edit = None;
                     }
                 });
-                ui.label(
-                    RichText::new("Shortcuts: Ctrl + (zoom in), Ctrl − (zoom out), Ctrl 0 (reset)")
-                        .small()
-                        .color(theme::LABEL),
-                );
+                ui.label(RichText::new(tr("settings.zoom_shortcuts")).small().color(theme::LABEL));
                 ui.separator();
-                ui.heading("Line 6 artwork");
-                ui.label(
-                    "Icons, images and fonts of the official POD Go Edit are proprietary and never shipped with \
-                     openpodgo. They come from the res/ folder of your own POD Go Edit installation.",
-                );
+                ui.heading(tr("artwork.heading"));
+                ui.label(tr("artwork.intro"));
                 ui.add_space(6.0);
                 let mut mode = artwork::effective_mode(self.settings.artwork_mode, self.settings.res_dir.as_deref());
                 let before = mode;
-                ui.radio_value(&mut mode, ArtworkMode::Auto, "Automatic (default: res/ next to the program)");
+                ui.radio_value(&mut mode, ArtworkMode::Auto, tr("artwork.auto"));
                 ui.indent("artwork-auto", |ui| {
                     let here = res::auto_res_dir().map(|p| p.display().to_string()).unwrap_or_else(|| "res/".into());
-                    ui.label(RichText::new(format!("Looks only in: {here}")).small().color(theme::LABEL));
+                    ui.label(RichText::new(trf("artwork.auto_looks", &[("path", &here)])).small().color(theme::LABEL));
                 });
-                ui.radio_value(&mut mode, ArtworkMode::Custom, "Custom folder (res/ somewhere else)");
+                ui.radio_value(&mut mode, ArtworkMode::Custom, tr("artwork.custom"));
                 ui.indent("artwork-custom", |ui| {
                     ui.add_enabled_ui(mode == ArtworkMode::Custom, |ui| {
                         ui.horizontal(|ui| {
@@ -1645,7 +1658,7 @@ impl PodGoApp {
                                 self.settings.res_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
                             let r = ui.add(
                                 egui::TextEdit::singleline(&mut txt)
-                                    .hint_text("path to a res/ folder")
+                                    .hint_text(tr("artwork.custom_hint"))
                                     .desired_width(320.0),
                             );
                             if r.changed() {
@@ -1654,20 +1667,20 @@ impl PodGoApp {
                             if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                                 reload = true;
                             }
-                            if ui.button("Browse…").clicked()
+                            if ui.button(tr("common.browse")).clicked()
                                 && let Some(dir) = rfd::FileDialog::new().pick_folder()
                             {
                                 self.settings.res_dir = Some(dir);
                                 reload = true;
                             }
-                            if ui.button("Apply").clicked() {
+                            if ui.button(tr("common.apply")).clicked() {
                                 reload = true;
                             }
                         });
-                        ui.label(RichText::new("The folder must contain icons/models/.").small().color(theme::LABEL));
+                        ui.label(RichText::new(tr("artwork.custom_note")).small().color(theme::LABEL));
                     });
                 });
-                ui.radio_value(&mut mode, ArtworkMode::Off, "No Line 6 artwork (neutral placeholders)");
+                ui.radio_value(&mut mode, ArtworkMode::Off, tr("artwork.off"));
                 if mode != before || self.settings.artwork_mode.is_none() {
                     self.settings.artwork_mode = Some(mode);
                 }
@@ -2025,6 +2038,22 @@ mod tests {
         let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(back.artwork_mode, Some(ArtworkMode::Off));
         assert_eq!(back.res_dir, Some(PathBuf::from("/x")));
+    }
+
+    #[test]
+    fn old_settings_without_language_load_as_system() {
+        let old = r#"{"res_dir":null,"artwork_mode":"Auto","live_sync":true,"zoom":1.0}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(s.language, None);
+    }
+
+    #[test]
+    fn settings_roundtrip_keeps_language() {
+        let s = Settings { language: Some(Lang::De), ..Settings::default() };
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains(r#""language":"de""#), "{json}");
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.language, Some(Lang::De));
     }
 
     #[test]

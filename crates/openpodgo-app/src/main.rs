@@ -3,6 +3,7 @@
 mod app;
 mod artwork;
 mod assets;
+mod i18n;
 mod theme;
 mod worker;
 mod zoom;
