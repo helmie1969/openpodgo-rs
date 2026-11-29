@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::assets::{Assets, BYPASS_TINT};
 use crate::theme;
 use crate::worker::{Cmd, Msg, Op, Worker};
+use crate::artwork::{self, ArtworkMode};
 use crate::zoom;
 
 const SETTINGS_KEY: &str = "openpodgo.settings";
@@ -41,8 +42,11 @@ type Action = Box<dyn FnOnce(&mut PodGoApp)>;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Explicit POD Go Edit `res/` folder (None = auto-detect).
+    /// Custom POD Go Edit `res/` folder; kept while another mode is active.
     pub res_dir: Option<PathBuf>,
+    /// Line 6 artwork source; `None` = stored by an older version, see
+    /// [`artwork::effective_mode`].
+    pub artwork_mode: Option<ArtworkMode>,
     pub live_sync: bool,
     /// GUI zoom factor (1.0 = system scaling), see [`zoom`].
     pub zoom: f32,
@@ -50,7 +54,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { res_dir: None, live_sync: true, zoom: zoom::DEFAULT }
+        Self { res_dir: None, artwork_mode: None, live_sync: true, zoom: zoom::DEFAULT }
     }
 }
 
@@ -623,12 +627,9 @@ impl PodGoApp {
     }
 }
 
-/// Resolve the configured artwork source (interim: a set path = custom folder).
+/// Resolve the configured artwork source.
 fn res_choice(settings: &Settings) -> res::ResStatus {
-    match settings.res_dir.as_deref() {
-        Some(p) => res::resolve(res::ResChoice::Custom(Some(p))),
-        None => res::resolve(res::ResChoice::Auto),
-    }
+    res::resolve(artwork::choice(settings.artwork_mode, settings.res_dir.as_deref()))
 }
 
 fn slot_text(position: usize) -> String {
@@ -1836,6 +1837,25 @@ mod tests {
         assert_eq!(s.res_dir, Some(PathBuf::from("/home/user/res")));
         assert!(!s.live_sync);
         assert_eq!(s.zoom, zoom::DEFAULT);
+    }
+
+    #[test]
+    fn old_settings_without_artwork_mode_load() {
+        let old = r#"{"res_dir":"/x","live_sync":true,"zoom":1.0}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(s.artwork_mode, None);
+        assert_eq!(artwork::effective_mode(s.artwork_mode, s.res_dir.as_deref()), ArtworkMode::Custom);
+        let s: Settings = serde_json::from_str(r#"{"res_dir":null}"#).unwrap();
+        assert_eq!(artwork::effective_mode(s.artwork_mode, s.res_dir.as_deref()), ArtworkMode::Auto);
+    }
+
+    #[test]
+    fn settings_roundtrip_keeps_artwork_mode_and_path() {
+        // The custom path stays stored even while another mode is active.
+        let s = Settings { artwork_mode: Some(ArtworkMode::Off), res_dir: Some("/x".into()), ..Settings::default() };
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.artwork_mode, Some(ArtworkMode::Off));
+        assert_eq!(back.res_dir, Some(PathBuf::from("/x")));
     }
 
     #[test]

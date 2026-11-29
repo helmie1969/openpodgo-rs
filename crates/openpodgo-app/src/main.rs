@@ -1,6 +1,7 @@
 //! openpodgo — Linux desktop editor for the Line 6 POD Go.
 
 mod app;
+mod artwork;
 mod assets;
 mod theme;
 mod worker;
