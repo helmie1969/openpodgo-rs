@@ -1521,48 +1521,62 @@ impl PodGoApp {
                 });
                 ui.label(RichText::new("Shortcuts: Ctrl + (zoom in), Ctrl − (zoom out), Ctrl 0 (reset)").small().color(theme::LABEL));
                 ui.separator();
-                ui.heading("POD Go Edit resources (res/)");
+                ui.heading("Line 6 artwork");
                 ui.label(
-                    "Icons, artwork and fonts of the official POD Go Edit are proprietary and are not part of \
-                     openpodgo. Copy the res/ folder of your own POD Go Edit installation and point openpodgo to it.",
+                    "Icons, images and fonts of the official POD Go Edit are proprietary and never shipped with \
+                     openpodgo. They come from the res/ folder of your own POD Go Edit installation.",
                 );
                 ui.add_space(6.0);
-                match self.assets.res_dir() {
-                    Some(p) => ui.label(RichText::new(format!("✔ In use: {}", p.display())).color(Color32::LIGHT_GREEN)),
-                    None => ui.label(RichText::new("✘ Not found — using neutral placeholders").color(theme::LOADED_AMBER)),
+                let mut mode = artwork::effective_mode(self.settings.artwork_mode, self.settings.res_dir.as_deref());
+                let before = mode;
+                ui.radio_value(&mut mode, ArtworkMode::Auto, "Automatic (default: res/ folder)");
+                ui.indent("artwork-auto", |ui| {
+                    ui.label(RichText::new("Searched in this order:").small().color(theme::LABEL));
+                    for (i, loc) in res::auto_search_locations().iter().enumerate() {
+                        ui.label(RichText::new(format!("{}. {loc}", i + 1)).small().color(theme::LABEL));
+                    }
+                });
+                ui.radio_value(&mut mode, ArtworkMode::Custom, "Custom folder");
+                ui.indent("artwork-custom", |ui| {
+                    ui.add_enabled_ui(mode == ArtworkMode::Custom, |ui| {
+                        ui.horizontal(|ui| {
+                            let mut txt = self.settings.res_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+                            let r = ui.add(
+                                egui::TextEdit::singleline(&mut txt).hint_text("path to a res/ folder").desired_width(320.0),
+                            );
+                            if r.changed() {
+                                self.settings.res_dir = (!txt.trim().is_empty()).then(|| PathBuf::from(txt.trim()));
+                            }
+                            if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                                reload = true;
+                            }
+                            if ui.button("Browse…").clicked()
+                                && let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                                    self.settings.res_dir = Some(dir);
+                                    reload = true;
+                                }
+                            if ui.button("Apply").clicked() {
+                                reload = true;
+                            }
+                        });
+                        ui.label(RichText::new("The folder must contain icons/models/.").small().color(theme::LABEL));
+                    });
+                });
+                ui.radio_value(&mut mode, ArtworkMode::Off, "No Line 6 artwork (neutral placeholders)");
+                if mode != before || self.settings.artwork_mode.is_none() {
+                    self.settings.artwork_mode = Some(mode);
+                }
+                if mode != before {
+                    reload = true;
+                }
+                ui.add_space(6.0);
+                let (level, text) = artwork::status_line(&self.res_status);
+                let (icon, color) = match level {
+                    artwork::Level::Ok => ("✔", Color32::LIGHT_GREEN),
+                    artwork::Level::Info => ("ℹ", theme::LOADED_AMBER),
+                    artwork::Level::Error => ("✘", Color32::LIGHT_RED),
                 };
-                ui.horizontal(|ui| {
-                    let mut txt = self.settings.res_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
-                    if ui.add(egui::TextEdit::singleline(&mut txt).hint_text("auto-detect").desired_width(320.0)).changed() {
-                        self.settings.res_dir = (!txt.trim().is_empty()).then(|| PathBuf::from(txt.trim()));
-                    }
-                    if ui.button("Browse…").clicked()
-                        && let Some(dir) = rfd::FileDialog::new().pick_folder() {
-                            self.settings.res_dir = Some(dir);
-                            reload = true;
-                        }
-                });
-                ui.horizontal(|ui| {
-                    if ui.button("Apply").clicked() {
-                        reload = true;
-                    }
-                    if ui.button("Auto-detect").clicked() {
-                        self.settings.res_dir = None;
-                        reload = true;
-                    }
-                });
-                if let Some(dir) = &self.settings.res_dir
-                    && !res::is_res_dir(dir) {
-                        ui.label(RichText::new("This folder does not contain icons/models/.").color(Color32::LIGHT_RED));
-                    }
-                ui.add_space(4.0);
-                ui.label(RichText::new(format!(
-                    "Auto-detect looks in: ${}; res/ next to the program or the current directory; {}",
-                    res::ENV_VAR,
-                    res::user_res_dir().map(|p| p.display().to_string()).unwrap_or_default()
-                ))
-                .small()
-                .color(theme::LABEL));
+                ui.label(RichText::new(format!("{icon} {text}")).color(color));
             });
             if reload {
                 self.reload_assets(ctx);
