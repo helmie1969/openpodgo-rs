@@ -31,6 +31,7 @@ pushed or uploaded to GitHub (no `git add -f`, no copies elsewhere in the repo).
 Everything that can be checked there is offline:
 
 ```bash
+cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
@@ -53,6 +54,7 @@ cargo test --workspace --locked
 ## Commands
 
 ```bash
+cargo fmt --all                              # format (rustfmt.toml: width 120); CI checks --check
 cargo test --workspace                       # offline: unit + parity + simulated pedal
 cargo clippy --workspace --all-targets       # must stay warning-free (CI: -D warnings)
 cargo build -p openpodgo-app                 # app crate (binary `openpodgo`)
@@ -62,8 +64,10 @@ tools/sync-from-python.sh ../openpodgo       # re-copy data/assets/fixtures + re
 cargo test -p openpodgo-core --test parity   # one test file
 ```
 
-CI (`.github/workflows/ci.yml`) runs clippy with `-D warnings` and the tests
-with `--locked` on every push to `main` and on PRs.
+CI (`.github/workflows/ci.yml`) runs `cargo fmt --all --check`, clippy with
+`-D warnings` and the tests with `--locked` on every push to `main` and on PRs.
+Pure formatting commits go into `.git-blame-ignore-revs`; merge such PRs with a
+merge commit (no squash/rebase) so the listed hashes stay valid.
 
 ## Repository layout
 

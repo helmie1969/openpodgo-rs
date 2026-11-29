@@ -77,9 +77,10 @@ Abweichungen vom Python-Original (bewusst):
   `~/Claude/dev-sandbox/workspace-openpodgo-rs/openpodgo-rs`):
   `CARGO_TARGET_DIR=~/.cache/openpodgo-target cargo run -p openpodgo-app --release`
   (eigenes Target-Verzeichnis, damit Sandbox und Host sich nicht stören).
-- Achtung: Der Code ist **nicht** rustfmt-formatiert, es gibt keine
-  `rustfmt.toml`. `cargo fmt` formatiert das ganze Repo um – nur neue Dateien
-  mit `rustfmt` formatieren, bis das eigens erledigt ist.
+- Code-Formatierung (Issue #10): `rustfmt.toml` (`max_width = 120`,
+  `use_small_heuristics = "Max"`), Code einmal mit `cargo fmt --all`
+  formatiert (Commit in `.git-blame-ignore-revs`), CI prüft
+  `cargo fmt --all --check` vor Clippy. Ab jetzt einfach `cargo fmt --all`.
 - Line-6-Artwork-Option (Issue #5, Branch `issue-5-artwork-option`): Core
   `res::resolve(ResChoice) -> ResStatus` ersetzt `find_res_dir` (Unit-Tests mit
   Temp-Ordnern); App-Modul `artwork.rs` (`ArtworkMode`, Migration alter
@@ -120,9 +121,8 @@ Abweichungen vom Python-Original (bewusst):
    set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
    Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
    Ergebnisse hier eintragen.
-4. Issue-Vorschläge (noch nicht angelegt): `rustfmt.toml` + einmal formatieren
-   + `cargo fmt --check` in der CI; `res/`-Grafiken bei hohem Zoom in höherer
-   Auflösung laden.
+4. Issue-Vorschlag (noch nicht angelegt): `res/`-Grafiken bei hohem Zoom in
+   höherer Auflösung laden.
 5. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
