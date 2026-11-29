@@ -4,6 +4,8 @@ Native Rust port of **[openpodgo](https://github.com/agarat/openpodgo)**, the
 open-source editor for the **Line 6 POD Go on Linux**, with a desktop app
 built with [egui](https://github.com/emilk/egui).
 
+![openpodgo-rs editing the amp block of a user preset: preset list, signal chain and parameter sliders](docs/screenshots/user.png)
+
 > **This project is based on [openpodgo](https://github.com/agarat/openpodgo).**
 > The Python implementation there is the **reference** for this port: the
 > protocol research, the model catalog, the test fixtures and the expected
@@ -32,6 +34,24 @@ The module layout mirrors the Python package of
 and the specs under
 [`docs/specs/`](https://github.com/agarat/openpodgo/tree/main/docs/specs))
 applies to this port as well.
+
+## Screenshots
+
+![Factory preset with the parametric EQ block selected](docs/screenshots/factory.png)
+
+*Factory preset: signal chain with footswitch assignments, EQ block selected.*
+
+![Model browser for an empty slot, distortion category](docs/screenshots/library.png)
+
+*Model browser: pick a model for an empty slot, filtered by category.*
+
+![Settings dialog with zoom and the Line 6 artwork options](docs/screenshots/settings.png)
+
+*Settings: GUI zoom and the source of the Line 6 artwork.*
+
+The screenshots show the neutral placeholder icons that ship with this
+project. With the `res/` folder of your own POD Go Edit installation, the
+original artwork is used instead (see [Icons & artwork](#icons--artwork)).
 
 ## Build & run
 
