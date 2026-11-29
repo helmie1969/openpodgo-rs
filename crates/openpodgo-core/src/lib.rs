@@ -19,6 +19,7 @@ pub mod mp;
 pub mod notifications;
 pub mod packets;
 pub mod preset;
+pub mod recall;
 pub mod res;
 pub mod session;
 pub mod usb_transport;
