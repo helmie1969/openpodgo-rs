@@ -723,52 +723,57 @@ impl PodGoApp {
 
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("File", |ui| {
-                if ui.button("Import .pgp…  (Ctrl+O)").clicked() {
+            ui.menu_button(tr("menu.file"), |ui| {
+                if ui.button(tr("menu.import")).clicked() {
                     self.import_pgp_dialog();
                 }
-                if ui.add_enabled(self.editor.is_some(), egui::Button::new("Export .pgp…  (Ctrl+E)")).clicked() {
+                if ui.add_enabled(self.editor.is_some(), egui::Button::new(tr("menu.export"))).clicked() {
                     self.export_pgp();
                 }
                 ui.separator();
-                if ui.button("Settings…").clicked() {
+                if ui.button(tr("menu.settings")).clicked() {
                     self.show_settings = true;
                 }
                 ui.separator();
-                if ui.button("Quit").clicked() {
+                if ui.button(tr("menu.quit")).clicked() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
-            ui.menu_button("Device", |ui| {
+            ui.menu_button(tr("menu.device"), |ui| {
                 if ui
-                    .add_enabled(!self.busy, egui::Button::new(if self.connected() { "Reconnect" } else { "Connect" }))
+                    .add_enabled(
+                        !self.busy,
+                        egui::Button::new(if self.connected() { tr("menu.reconnect") } else { tr("menu.connect") }),
+                    )
                     .clicked()
                 {
                     self.connecting = true;
                     self.worker.send(Cmd::Connect);
                 }
-                if ui.add_enabled(self.connected(), egui::Button::new("Disconnect")).clicked() {
+                if ui.add_enabled(self.connected(), egui::Button::new(tr("menu.disconnect"))).clicked() {
                     self.worker.send(Cmd::Disconnect);
                 }
                 ui.separator();
-                if ui.add_enabled(self.connected(), egui::Button::new("Save to pedal  (Ctrl+S)")).clicked() {
+                if ui.add_enabled(self.connected(), egui::Button::new(tr("menu.save_to_pedal"))).clicked() {
                     self.save_to_pedal(None);
                 }
-                if ui.add_enabled(self.connected() && self.loaded.is_some(), egui::Button::new("Save as…")).clicked()
+                if ui
+                    .add_enabled(self.connected() && self.loaded.is_some(), egui::Button::new(tr("menu.save_as")))
+                    .clicked()
                 {
                     self.save_as_name = Some(self.preset_name.clone());
                 }
-                if ui.add_enabled(self.connected(), egui::Button::new("Reread active preset")).clicked() {
+                if ui.add_enabled(self.connected(), egui::Button::new(tr("menu.reread"))).clicked() {
                     self.reread(false);
                 }
                 ui.separator();
-                if ui.checkbox(&mut self.live_sync, "Live sync (pedal → app)").changed() {
+                if ui.checkbox(&mut self.live_sync, tr("menu.live_sync")).changed() {
                     self.settings.live_sync = self.live_sync;
                     self.worker.send(Cmd::SetLiveSync(self.live_sync));
                 }
             });
-            ui.menu_button("Help", |ui| {
-                if ui.button("About openpodgo").clicked() {
+            ui.menu_button(tr("menu.help"), |ui| {
+                if ui.button(tr("menu.about")).clicked() {
                     self.show_about = true;
                 }
             });
@@ -780,8 +785,12 @@ impl PodGoApp {
             if self.busy {
                 ui.spinner();
             }
-            let dev = self.info.as_ref().map(|i| i.to_string()).unwrap_or_else(|| "offline".into());
-            let midi = self.midi.as_ref().map(|p| format!("MIDI {p}")).unwrap_or_else(|| "MIDI not available".into());
+            let dev = self.info.as_ref().map(|i| i.to_string()).unwrap_or_else(|| tr("statusbar.offline").into());
+            let midi = self
+                .midi
+                .as_ref()
+                .map(|p| trf("statusbar.midi", &[("port", p)]))
+                .unwrap_or_else(|| tr("statusbar.no_midi").into());
             ui.label(RichText::new(format!("{dev}  ·  {}  ·  {midi}", self.status)).color(theme::LABEL).size(12.0));
         });
     }
@@ -816,8 +825,11 @@ impl PodGoApp {
         ui.separator();
         if !self.connected() {
             ui.add_space(8.0);
-            ui.label(RichText::new(if self.connecting { "Connecting…" } else { "Not connected" }).color(theme::LABEL));
-            if !self.connecting && ui.button("Connect").clicked() {
+            ui.label(
+                RichText::new(if self.connecting { tr("panel.connecting") } else { tr("panel.not_connected") })
+                    .color(theme::LABEL),
+            );
+            if !self.connecting && ui.button(tr("menu.connect")).clicked() {
                 self.connecting = true;
                 self.worker.send(Cmd::Connect);
             }
@@ -848,7 +860,7 @@ impl PodGoApp {
             if ui
                 .add_enabled(
                     self.connected() && !self.busy,
-                    egui::Button::new("Refresh").min_size(vec2(ui.available_width(), 24.0)),
+                    egui::Button::new(tr("panel.refresh")).min_size(vec2(ui.available_width(), 24.0)),
                 )
                 .clicked()
             {
@@ -861,12 +873,8 @@ impl PodGoApp {
         if self.editor.is_none() {
             ui.centered_and_justified(|ui| {
                 ui.label(
-                    RichText::new(if self.connecting {
-                        "Connecting to the POD Go…"
-                    } else {
-                        "No preset loaded.\nConnect the POD Go (Device → Connect) or import a .pgp file (File → Import)."
-                    })
-                    .color(theme::LABEL),
+                    RichText::new(if self.connecting { tr("status.connecting") } else { tr("editor.no_preset") })
+                        .color(theme::LABEL),
                 );
             });
             return;
@@ -904,13 +912,13 @@ impl PodGoApp {
             ui.add_space(8.0);
             if ui
                 .add_enabled(connected && self.loaded.is_some(), egui::Button::new("💾"))
-                .on_hover_text("Save to pedal (Ctrl+S)")
+                .on_hover_text(tr("toolbar.save_hover"))
                 .clicked()
             {
                 self.save_to_pedal(None);
             }
             ui.separator();
-            ui.label(RichText::new("Snapshot").color(theme::LABEL));
+            ui.label(RichText::new(tr("toolbar.snapshot")).color(theme::LABEL));
             for n in 0..4u8 {
                 let sel = current_snap == n as i64;
                 if ui.add_enabled(connected, egui::Button::selectable(sel, format!("{}", n + 1))).clicked() {
@@ -918,29 +926,30 @@ impl PodGoApp {
                 }
             }
             ui.separator();
-            if ui.add_enabled(can_undo, egui::Button::new("⟲")).on_hover_text("Undo (Ctrl+Z)").clicked() {
+            if ui.add_enabled(can_undo, egui::Button::new("⟲")).on_hover_text(tr("toolbar.undo_hover")).clicked() {
                 self.undo();
             }
-            if ui.add_enabled(can_redo, egui::Button::new("⟳")).on_hover_text("Redo (Ctrl+Shift+Z)").clicked() {
+            if ui.add_enabled(can_redo, egui::Button::new("⟳")).on_hover_text(tr("toolbar.redo_hover")).clicked() {
                 self.redo();
             }
-            if ui.button("FS").on_hover_text("Footswitch assignments").clicked() {
+            if ui.button("FS").on_hover_text(tr("toolbar.fs_hover")).clicked() {
                 self.show_footswitches = !self.show_footswitches;
             }
             if let Some(t) = tempo {
                 ui.separator();
-                ui.label(RichText::new(format!("♩ {t:.0}")).color(theme::LABEL)).on_hover_text("Tempo (BPM)");
+                ui.label(RichText::new(format!("♩ {t:.0}")).color(theme::LABEL))
+                    .on_hover_text(tr("toolbar.tempo_hover"));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button("Export…").on_hover_text("Export .pgp (Ctrl+E)").clicked() {
+                if ui.button(tr("toolbar.export")).on_hover_text(tr("toolbar.export_hover")).clicked() {
                     self.export_pgp();
                 }
-                if ui.button("Import…").on_hover_text("Import .pgp (Ctrl+O)").clicked() {
+                if ui.button(tr("toolbar.import")).on_hover_text(tr("toolbar.import_hover")).clicked() {
                     self.import_pgp_dialog();
                 }
                 if ui
-                    .add_enabled(connected && !self.busy, egui::Button::new("Reread"))
-                    .on_hover_text("Reread the active preset from the pedal")
+                    .add_enabled(connected && !self.busy, egui::Button::new(tr("toolbar.reread")))
+                    .on_hover_text(tr("toolbar.reread_hover"))
                     .clicked()
                 {
                     self.reread(false);
@@ -992,7 +1001,7 @@ impl PodGoApp {
             if resp.clicked() {
                 clicked_io = Some(io);
             }
-            resp.on_hover_text(if input { "Input" } else { "Output" });
+            resp.on_hover_text(if input { tr("chain.input") } else { tr("chain.output") });
         }
 
         let pointer = ui.input(|i| i.pointer.interact_pos());
@@ -1100,7 +1109,7 @@ impl PodGoApp {
             }
             let resp = match &display {
                 Some(d) => resp.on_hover_text(format!("{d}\nDouble-click: bypass · drag: move · right-click: menu")),
-                None => resp.on_hover_text("Empty slot — click to choose a model"),
+                None => resp.on_hover_text(tr("chain.empty_hover")),
             };
             let is_block = blk.is_some();
             let enabled = blk.as_ref().is_some_and(|b| b.enabled);
@@ -1137,7 +1146,7 @@ impl PodGoApp {
     fn block_menu(&self, ui: &mut egui::Ui, slot: usize, is_block: bool, enabled: bool, actions: &mut Vec<Action>) {
         let Some(ed) = &self.editor else { return };
         if !is_block {
-            if ui.button("Choose model…").clicked() {
+            if ui.button(tr("block.choose_model")).clicked() {
                 actions.push(Box::new(move |app| {
                     app.selected = Sel::Slot(slot);
                     app.mode = Mode::Models;
@@ -1146,13 +1155,13 @@ impl PodGoApp {
             }
             return;
         }
-        if ui.button(if enabled { "Bypass block" } else { "Enable block" }).clicked() {
+        if ui.button(if enabled { tr("block.bypass") } else { tr("block.enable") }).clicked() {
             actions.push(Box::new(move |app| app.toggle_bypass(slot)));
             ui.close();
         }
         ui.separator();
         let current = ed.bypass_target(slot);
-        ui.menu_button("Bypass assign", |ui| {
+        ui.menu_button(tr("block.bypass_assign"), |ui| {
             for t in BYPASS_TARGETS {
                 if ui.radio(current == Some(t), t).clicked() {
                     actions.push(Box::new(move |app| {
@@ -1166,7 +1175,7 @@ impl PodGoApp {
                     ui.close();
                 }
             }
-            if ui.radio(current.is_none(), "None").clicked() {
+            if ui.radio(current.is_none(), tr("block.none")).clicked() {
                 actions.push(Box::new(move |app| {
                     if let Some(ed) = app.editor.as_mut() {
                         ed.clear_bypass_assign(slot);
@@ -1179,7 +1188,7 @@ impl PodGoApp {
         });
         if current.is_some() {
             let cur_color = ed.footswitch_color_index(slot).unwrap_or(0);
-            ui.menu_button("Footswitch LED color", |ui| {
+            ui.menu_button(tr("block.led_color"), |ui| {
                 for (idx, name) in FS_COLOR_NAMES.iter().enumerate() {
                     if ui.radio(cur_color == idx as i64, *name).clicked() {
                         actions.push(Box::new(move |app| {
@@ -1194,12 +1203,12 @@ impl PodGoApp {
                     }
                 }
             });
-            if ui.button("Rename footswitch label…").clicked() {
+            if ui.button(tr("block.rename_fs")).clicked() {
                 let label = ed.footswitch_label(slot).unwrap_or_default();
                 actions.push(Box::new(move |app| app.rename_fs = Some((slot, label))));
                 ui.close();
             }
-            if ui.button("Reset footswitch label").clicked() {
+            if ui.button(tr("block.reset_fs")).clicked() {
                 actions.push(Box::new(move |app| {
                     if let Some(ed) = app.editor.as_mut()
                         && ed.reset_fs_label(slot).is_ok()
@@ -1213,17 +1222,17 @@ impl PodGoApp {
         }
         ui.separator();
         let n = ed.slot_count();
-        if ui.add_enabled(slot > 0, egui::Button::new("Move left")).clicked() {
+        if ui.add_enabled(slot > 0, egui::Button::new(tr("block.move_left"))).clicked() {
             actions.push(Box::new(move |app| app.move_block(slot, slot - 1)));
             ui.close();
         }
-        if ui.add_enabled(slot + 1 < n, egui::Button::new("Move right")).clicked() {
+        if ui.add_enabled(slot + 1 < n, egui::Button::new(tr("block.move_right"))).clicked() {
             actions.push(Box::new(move |app| app.move_block(slot, slot + 1)));
             ui.close();
         }
         let model = ed.slot_model_name(slot);
         let can_clear = catalog::swap_group(ed.slot_category(slot), model).len() > 1;
-        if ui.add_enabled(can_clear, egui::Button::new("Clear block")).clicked() {
+        if ui.add_enabled(can_clear, egui::Button::new(tr("block.clear"))).clicked() {
             actions.push(Box::new(move |app| app.clear_slot(slot)));
             ui.close();
         }
@@ -1241,15 +1250,15 @@ impl PodGoApp {
                     (Some(_), Some(m)) => catalog::model_info(m)
                         .and_then(|i| i.display_name.clone())
                         .unwrap_or_else(|| catalog::short_name(m)),
-                    (Some(b), None) => format!("Model {}", b.model_id),
-                    (None, _) => "Empty".into(),
+                    (Some(b), None) => trf("inspector.model_id", &[("id", &b.model_id)]),
+                    (None, _) => tr("inspector.empty").into(),
                 };
                 (title, model.and_then(catalog::display_category), model, blk.map(|b| b.enabled))
             }
-            Sel::Io(Io::Input) => ("Input".into(), None, None, None),
-            Sel::Io(Io::Output) => ("Output".into(), None, None, None),
+            Sel::Io(Io::Input) => (tr("chain.input").into(), None, None, None),
+            Sel::Io(Io::Output) => (tr("chain.output").into(), None, None, None),
             Sel::None => {
-                ui.label(RichText::new("Select a block in the signal flow.").color(theme::LABEL));
+                ui.label(RichText::new(tr("inspector.select_block")).color(theme::LABEL));
                 return;
             }
         };
@@ -1261,7 +1270,7 @@ impl PodGoApp {
         egui::Frame::new().fill(theme::tinted_bg(color)).inner_margin(6.0).corner_radius(4.0).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                if is_slot && ui.selectable_label(self.mode == Mode::Models, "Models").clicked() {
+                if is_slot && ui.selectable_label(self.mode == Mode::Models, tr("inspector.models")).clicked() {
                     self.mode = if self.mode == Mode::Models { Mode::Params } else { Mode::Models };
                 }
                 let preset_eq = model.and_then(catalog::eq_kind) == Some(EqKind::Preset);
@@ -1282,7 +1291,11 @@ impl PodGoApp {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if let (Sel::Slot(s), Some(en)) = (sel, enabled) {
                         let txt = RichText::new("⏻").size(16.0).color(if en { color } else { theme::LABEL });
-                        if ui.button(txt).on_hover_text(if en { "Bypass (B)" } else { "Enable (B)" }).clicked() {
+                        if ui
+                            .button(txt)
+                            .on_hover_text(if en { tr("inspector.bypass_hover") } else { tr("inspector.enable_hover") })
+                            .clicked()
+                        {
                             self.toggle_bypass(s);
                         }
                     }
@@ -1318,7 +1331,7 @@ impl PodGoApp {
         for (idx, value) in blk.params.iter().enumerate() {
             let (name, spec): (String, Option<&ParamSpec>) = match md.and_then(|m| m.params.get(idx)) {
                 Some(p) => (p.trim_start_matches('@').to_string(), info.and_then(|i| i.params.get(p))),
-                None => (format!("P{}", idx + 1), None),
+                None => (trf("inspector.param", &[("n", &(idx + 1))]), None),
             };
             let control = catalog::param_control(matches!(value, Value::Boolean(_)), spec);
             if let Some((v, commit)) = param_row(ui, ("p", slot, idx), &name, value, &control, color) {
@@ -1409,17 +1422,21 @@ impl PodGoApp {
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if can_clear && ui.button("Clear block").clicked() {
+                if can_clear && ui.button(tr("block.clear")).clicked() {
                     self.clear_slot(slot);
                 }
-                ui.add(egui::TextEdit::singleline(&mut self.pick_filter).hint_text("Search…").desired_width(160.0));
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.pick_filter)
+                        .hint_text(tr("picker.search"))
+                        .desired_width(160.0),
+                );
             });
         });
         let cat = self.pick_cat.clone().unwrap_or_default();
         let subs = catalog::subcategories(&cat);
         if subs.len() >= 2 {
             ui.horizontal(|ui| {
-                if ui.selectable_label(self.pick_sub.is_none(), "All").clicked() {
+                if ui.selectable_label(self.pick_sub.is_none(), tr("picker.all")).clicked() {
                     self.pick_sub = None;
                 }
                 for s in &subs {
@@ -1490,7 +1507,7 @@ impl PodGoApp {
                 }
             });
             if models.is_empty() {
-                ui.label(RichText::new("No models match.").color(theme::LABEL));
+                ui.label(RichText::new(tr("picker.no_match")).color(theme::LABEL));
             }
         });
         if let Some(m) = chosen {
@@ -1869,7 +1886,7 @@ fn controller_row(
             };
             let parse =
                 move |s: &str| s.trim().replace(',', ".").parse::<f64>().ok().map(|v| if knob { v / 100.0 } else { v });
-            ui.label(RichText::new("Min").size(12.0).color(theme::LABEL));
+            ui.label(RichText::new(tr("controller.min")).size(12.0).color(theme::LABEL));
             let a = ui.add(
                 egui::DragValue::new(&mut lo)
                     .range(vmin..=vmax)
@@ -1877,7 +1894,7 @@ fn controller_row(
                     .custom_formatter(fmt)
                     .custom_parser(parse),
             );
-            ui.label(RichText::new("Max").size(12.0).color(theme::LABEL));
+            ui.label(RichText::new(tr("controller.max")).size(12.0).color(theme::LABEL));
             let b = ui.add(
                 egui::DragValue::new(&mut hi)
                     .range(vmin..=vmax)
@@ -1890,7 +1907,7 @@ fn controller_row(
             if changed || commit {
                 out = Some(CtlAction::MinMax { lo, hi, commit });
             }
-            if ui.small_button("✕").on_hover_text("Remove controller").clicked() {
+            if ui.small_button("✕").on_hover_text(tr("controller.remove_hover")).clicked() {
                 out = Some(CtlAction::Clear);
             }
         });

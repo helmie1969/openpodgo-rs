@@ -226,6 +226,19 @@ mod tests {
     }
 
     #[test]
+    fn pedal_terms_untranslated() {
+        // Fixed pedal terms stay as on the device, also in German.
+        for (key, term) in [
+            ("toolbar.snapshot", "Snapshot"),
+            ("menu.reread", "Preset"),
+            ("editor.no_preset", "Preset"),
+            ("block.bypass", "Bypass"),
+        ] {
+            assert!(lookup(Lang::De, key).contains(term), "{key} must keep '{term}'");
+        }
+    }
+
+    #[test]
     fn switch_language_changes_text() {
         // The only test touching the global language.
         set_lang(Lang::De);
