@@ -136,5 +136,8 @@ writing to the device). In a sandbox they are in `../openpodgo/docs/`.
 
 - `.pgp` import first dumps the blob (op 21), then saves (Python only saved the
   old edit buffer) and asks before overwriting.
-- Without MIDI, preset recall falls back to the vendor op `change_preset`.
+- Preset recall is verified (`openpodgo_core::recall`): MIDI first, then the
+  vendor op `change_preset` over USB if MIDI is missing, fails or has no
+  effect; after MIDI had no effect once, USB is tried first for the rest of
+  the connection. If neither switches, the status line says so.
 - Undo/redo are synced to the pedal (Python: UI only).
