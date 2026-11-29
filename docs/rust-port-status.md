@@ -91,6 +91,10 @@ Abweichungen vom Python-Original (bewusst):
   Folge für den Host-Start mit `CARGO_TARGET_DIR=~/.cache/openpodgo-target`:
   dort liegt kein `res/` → einmal „Custom folder“ auf `<Projekt>/res` setzen.
   **Noch nicht am Bildschirm geprüft.**
+- Screenshots (Issue #7): vier Bilder vom Host (nur Platzhalter-Grafik,
+  Home-Pfade geschwärzt) unter `docs/screenshots/`; README zeigt `user.png`
+  oben und einen Abschnitt „Screenshots“ mit Hinweis auf die Platzhalter.
+  Neue Screenshots nie mit Line-6-Artwork aus `res/` aufnehmen.
 
 ## Erledigt in Sitzung 2
 
