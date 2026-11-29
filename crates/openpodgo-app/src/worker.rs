@@ -390,6 +390,10 @@ impl DeviceThread {
         let state = dev.active_state().map_err(|e| e.to_string())?;
         let preset = dev.active_preset().map_err(|e| e.to_string())?;
         self.send(Msg::Active { state, preset: Box::new(preset), keep_selection: false });
+        if outcome == RecallOutcome::NotChanged {
+            // After Msg::Active, which sets its own status line.
+            self.status(tr("status.recall_not_changed"));
+        }
         Ok(())
     }
 

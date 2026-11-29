@@ -118,6 +118,7 @@
   "status.presets_no_live": "{n} Presets · Live-Sync nicht verfügbar",
   "status.reading_active": "Lese das aktive Preset…",
   "status.reading_setlist": "Lese Presets der Setlist {setlist}…",
+  "status.recall_not_changed": "Das Pedal hat das Preset nicht gewechselt (MIDI und USB versucht)",
   "status.save_failed": "Fehler beim Speichern auf dem Pedal",
   "status.saved": "„{name}“ auf Platz {slot} gespeichert ✓",
   "status.saving": "Speichere Preset auf dem Pedal…",

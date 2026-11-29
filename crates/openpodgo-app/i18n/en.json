@@ -118,6 +118,7 @@
   "status.presets_no_live": "{n} presets · live sync unavailable",
   "status.reading_active": "Reading the active preset…",
   "status.reading_setlist": "Reading presets of setlist {setlist}…",
+  "status.recall_not_changed": "The pedal did not change the preset (tried MIDI and USB)",
   "status.save_failed": "Error saving to the pedal",
   "status.saved": "“{name}” saved to slot {slot} ✓",
   "status.saving": "Saving preset on the pedal…",
