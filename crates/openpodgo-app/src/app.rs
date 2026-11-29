@@ -1519,12 +1519,12 @@ impl PodGoApp {
         // Confirm discarding in-memory edits.
         if let Some(p) = self.confirm.clone() {
             let modal = egui::Modal::new(egui::Id::unique("openpodgo-confirm")).show(ctx, |ui| {
-                ui.heading("Unsaved changes");
-                ui.label("The edited preset has in-memory changes that will be lost. Continue?");
+                ui.heading(tr("dialog.unsaved_title"));
+                ui.label(tr("dialog.unsaved_text"));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    let ok = ui.button("Discard changes").clicked();
-                    let cancel = ui.button("Cancel").clicked();
+                    let ok = ui.button(tr("dialog.unsaved_discard")).clicked();
+                    let cancel = ui.button(tr("common.cancel")).clicked();
                     (ok, cancel)
                 })
                 .inner
@@ -1544,16 +1544,17 @@ impl PodGoApp {
 
         if let Some((blob, setlist, slot, name)) = self.import_write.clone() {
             let modal = egui::Modal::new(egui::Id::unique("openpodgo-import")).show(ctx, |ui| {
-                ui.heading("Write imported preset to the pedal?");
-                ui.label(format!(
-                    "“{name}” is loaded in the editor. Write it to slot {} of “{}” on the pedal? \
-                     This overwrites the preset stored in that slot.",
-                    slot_text(slot as usize),
-                    self.setlists.get(setlist as usize).map(String::as_str).unwrap_or("?")
+                ui.heading(tr("dialog.import_title"));
+                let setlist_name = self.setlists.get(setlist as usize).map(String::as_str).unwrap_or("?");
+                ui.label(trf(
+                    "dialog.import_text",
+                    &[("name", &name), ("slot", &slot_text(slot as usize)), ("setlist", &setlist_name)],
                 ));
                 ui.add_space(8.0);
-                ui.horizontal(|ui| (ui.button("Write to pedal").clicked(), ui.button("Keep in editor only").clicked()))
-                    .inner
+                ui.horizontal(|ui| {
+                    (ui.button(tr("dialog.import_write")).clicked(), ui.button(tr("dialog.import_keep")).clicked())
+                })
+                .inner
             });
             let (write, keep) = modal.inner;
             if write {
@@ -1567,16 +1568,20 @@ impl PodGoApp {
         if let Some((slot, mut text)) = self.rename_fs.clone() {
             let mut open = true;
             let mut done = false;
-            egui::Window::new("Rename footswitch label").collapsible(false).resizable(false).open(&mut open).show(
-                ctx,
-                |ui| {
+            egui::Window::new(tr("dialog.rename_fs_title"))
+                .id(egui::Id::unique("rename-fs-window"))
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut open)
+                .show(ctx, |ui| {
                     let r = ui.text_edit_singleline(&mut text);
                     r.request_focus();
-                    if ui.button("OK").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+                    if ui.button(tr("common.ok")).clicked()
+                        || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
+                    {
                         done = true;
                     }
-                },
-            );
+                });
             if done {
                 if let Some(ed) = self.editor.as_mut()
                     && ed.set_fs_label(slot, &text).is_ok()
@@ -1595,13 +1600,20 @@ impl PodGoApp {
         if let Some(mut name) = self.save_as_name.clone() {
             let mut open = true;
             let mut done = false;
-            egui::Window::new("Save preset as").collapsible(false).resizable(false).open(&mut open).show(ctx, |ui| {
-                ui.label(format!("Name for slot {}:", self.slot_text_loaded()));
-                let r = ui.add(egui::TextEdit::singleline(&mut name).char_limit(16));
-                if ui.button("Save").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
-                    done = true;
-                }
-            });
+            egui::Window::new(tr("dialog.save_as_title"))
+                .id(egui::Id::unique("save-as-window"))
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut open)
+                .show(ctx, |ui| {
+                    ui.label(trf("dialog.save_as_name", &[("slot", &self.slot_text_loaded())]));
+                    let r = ui.add(egui::TextEdit::singleline(&mut name).char_limit(16));
+                    if ui.button(tr("common.save")).clicked()
+                        || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
+                    {
+                        done = true;
+                    }
+                });
             if done {
                 self.save_as_name = None;
                 self.save_to_pedal(Some(name));
@@ -1728,16 +1740,19 @@ impl PodGoApp {
         if let Some((target, mut text)) = self.rename_target.clone() {
             let mut open = true;
             let mut done = false;
-            egui::Window::new(format!("Rename {target}")).collapsible(false).resizable(false).open(&mut open).show(
-                ctx,
-                |ui| {
+            egui::Window::new(trf("dialog.rename_target_title", &[("target", &target)]))
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut open)
+                .show(ctx, |ui| {
                     let r = ui.add(egui::TextEdit::singleline(&mut text).char_limit(16));
                     r.request_focus();
-                    if ui.button("OK").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+                    if ui.button(tr("common.ok")).clicked()
+                        || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
+                    {
                         done = true;
                     }
-                },
-            );
+                });
             if done {
                 if let Some(ed) = self.editor.as_mut()
                     && ed.set_fs_label_for(&target, &text).is_ok()
@@ -1753,18 +1768,17 @@ impl PodGoApp {
 
         if self.show_about {
             let mut open = true;
-            egui::Window::new("About openpodgo").collapsible(false).resizable(false).open(&mut open).show(ctx, |ui| {
-                ui.heading(format!("openpodgo {}", env!("CARGO_PKG_VERSION")));
-                ui.label("Open-source editor for the Line 6 POD Go on Linux (Rust/egui port).");
-                ui.label("Protocol based on the community reverse engineering (openhx, helix_usb).");
-                ui.label(
-                    RichText::new(
-                        "Not affiliated with Line 6 / Yamaha Guitar Group. \"POD Go\" is a trademark of its owner.",
-                    )
-                    .small()
-                    .color(theme::LABEL),
-                );
-            });
+            egui::Window::new(tr("about.title"))
+                .id(egui::Id::unique("about-window"))
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut open)
+                .show(ctx, |ui| {
+                    ui.heading(format!("openpodgo {}", env!("CARGO_PKG_VERSION")));
+                    ui.label(tr("about.description"));
+                    ui.label(tr("about.protocol"));
+                    ui.label(RichText::new(tr("about.trademark")).small().color(theme::LABEL));
+                });
             self.show_about = open;
         }
     }
@@ -1778,76 +1792,76 @@ impl PodGoApp {
             return;
         };
         let mut actions: Vec<Action> = Vec::new();
-        egui::Window::new("Footswitch assignments").default_width(560.0).open(open).show(ctx, |ui| {
-            ui.label(
-                RichText::new("Bypass assignments per switch. Assign blocks via right-click on a block.")
-                    .small()
-                    .color(theme::LABEL),
-            );
-            ui.add_space(4.0);
-            egui::Grid::new("fs-grid").striped(true).spacing(vec2(10.0, 6.0)).show(ui, |ui| {
-                for target in BYPASS_TARGETS {
-                    let slots = ed.bypass_blocks_on(target);
-                    ui.label(RichText::new(target).strong());
-                    let label = ed.footswitch_label_for(target).unwrap_or_default();
-                    ui.label(if slots.is_empty() {
-                        RichText::new("—").color(theme::LABEL)
-                    } else {
-                        RichText::new(&label)
-                    });
-                    ui.add_enabled_ui(!slots.is_empty(), |ui| {
-                        let cur = ed.footswitch_color_index_for(target) as usize;
-                        let mut sel = cur;
-                        egui::ComboBox::from_id_salt(("fs-color", target))
-                            .width(110.0)
-                            .selected_text(FS_COLOR_NAMES.get(cur).copied().unwrap_or("Auto"))
-                            .show_ui(ui, |ui| {
-                                for (i, n) in FS_COLOR_NAMES.iter().enumerate() {
-                                    ui.selectable_value(&mut sel, i, *n);
-                                }
-                            });
-                        if sel != cur {
-                            actions.push(Box::new(move |app| {
-                                if let Some(ed) = app.editor.as_mut()
-                                    && ed.set_fs_color_index_for(target, sel as i64).is_ok()
-                                {
-                                    app.modified = true;
-                                    app.request_chain_write();
-                                }
-                            }));
-                        }
-                        if ui.button("Rename…").clicked() {
-                            let l = label.clone();
-                            actions.push(Box::new(move |app| app.rename_target = Some((target.to_string(), l))));
-                        }
-                        if ui.button("Reset").on_hover_text("Reset the label to the model name").clicked() {
-                            actions.push(Box::new(move |app| {
-                                if let Some(ed) = app.editor.as_mut() {
-                                    ed.reset_fs_label_for(target);
-                                    app.modified = true;
-                                    app.request_chain_write();
-                                }
-                            }));
-                        }
-                    });
-                    ui.horizontal_wrapped(|ui| {
-                        for s in slots.iter().filter(|s| **s >= 0).map(|s| *s as usize) {
-                            let name = ed.model_display(s);
-                            if ui.button(format!("{name} ✕")).on_hover_text("Remove this assignment").clicked() {
+        egui::Window::new(tr("fs.title"))
+            .id(egui::Id::unique("footswitch-window"))
+            .default_width(560.0)
+            .open(open)
+            .show(ctx, |ui| {
+                ui.label(RichText::new(tr("fs.intro")).small().color(theme::LABEL));
+                ui.add_space(4.0);
+                egui::Grid::new("fs-grid").striped(true).spacing(vec2(10.0, 6.0)).show(ui, |ui| {
+                    for target in BYPASS_TARGETS {
+                        let slots = ed.bypass_blocks_on(target);
+                        ui.label(RichText::new(target).strong());
+                        let label = ed.footswitch_label_for(target).unwrap_or_default();
+                        ui.label(if slots.is_empty() {
+                            RichText::new("—").color(theme::LABEL)
+                        } else {
+                            RichText::new(&label)
+                        });
+                        ui.add_enabled_ui(!slots.is_empty(), |ui| {
+                            let cur = ed.footswitch_color_index_for(target) as usize;
+                            let mut sel = cur;
+                            egui::ComboBox::from_id_salt(("fs-color", target))
+                                .width(110.0)
+                                .selected_text(FS_COLOR_NAMES.get(cur).copied().unwrap_or("Auto"))
+                                .show_ui(ui, |ui| {
+                                    for (i, n) in FS_COLOR_NAMES.iter().enumerate() {
+                                        ui.selectable_value(&mut sel, i, *n);
+                                    }
+                                });
+                            if sel != cur {
                                 actions.push(Box::new(move |app| {
-                                    if let Some(ed) = app.editor.as_mut() {
-                                        ed.clear_bypass_assign(s);
+                                    if let Some(ed) = app.editor.as_mut()
+                                        && ed.set_fs_color_index_for(target, sel as i64).is_ok()
+                                    {
                                         app.modified = true;
                                         app.request_chain_write();
                                     }
                                 }));
                             }
-                        }
-                    });
-                    ui.end_row();
-                }
+                            if ui.button(tr("fs.rename")).clicked() {
+                                let l = label.clone();
+                                actions.push(Box::new(move |app| app.rename_target = Some((target.to_string(), l))));
+                            }
+                            if ui.button(tr("fs.reset")).on_hover_text(tr("fs.reset_hover")).clicked() {
+                                actions.push(Box::new(move |app| {
+                                    if let Some(ed) = app.editor.as_mut() {
+                                        ed.reset_fs_label_for(target);
+                                        app.modified = true;
+                                        app.request_chain_write();
+                                    }
+                                }));
+                            }
+                        });
+                        ui.horizontal_wrapped(|ui| {
+                            for s in slots.iter().filter(|s| **s >= 0).map(|s| *s as usize) {
+                                let name = ed.model_display(s);
+                                if ui.button(format!("{name} ✕")).on_hover_text(tr("fs.remove_hover")).clicked() {
+                                    actions.push(Box::new(move |app| {
+                                        if let Some(ed) = app.editor.as_mut() {
+                                            ed.clear_bypass_assign(s);
+                                            app.modified = true;
+                                            app.request_chain_write();
+                                        }
+                                    }));
+                                }
+                            }
+                        });
+                        ui.end_row();
+                    }
+                });
             });
-        });
         for a in actions {
             a(self);
         }
