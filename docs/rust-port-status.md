@@ -46,7 +46,7 @@ Offline-Start + Screenshots mit und ohne res/ geprüft.
 Abweichungen vom Python-Original (bewusst):
 - .pgp-Import: Blob wird erst per op 21 aufs Pedal geschrieben, dann gespeichert
   (Python speicherte nur den alten Edit-Buffer – Bug) + Rückfrage vor dem Überschreiben.
-- Ohne MIDI: Preset-Wechsel per Vendor-Op `change_preset` als Fallback.
+- Preset-Wechsel geprüft: MIDI zuerst, sonst Vendor-Op `change_preset` (USB), siehe Issue #15.
 - `serde_json` mit `float_roundtrip` (sonst 1-ULP-Fehler beim .pgp-Parsen).
 
 ## Erledigt in Sitzung 3 (2026-11-28)
@@ -111,6 +111,17 @@ Abweichungen vom Python-Original (bewusst):
   Modell-Icons bei 56 pt glatt verkleinert werden. Einschränkung: die
   Kategorie-Icons in `res/` gibt es nur in 64 × 36 – bei hohem Zoom bleiben
   sie unscharf (keine höhere Auflösung vorhanden). **Noch nicht am Bildschirm geprüft.**
+- Preset-Wechsel repariert (Issue #15, Hardware-Test Stufe 2): Befund aus dem
+  Log des Maintainers – MIDI-PC (`B0 20 01 C0 nn`) wird fehlerfrei gesendet,
+  das Pedal wechselt aber nicht (auch mit `amidi` ohne App nicht); einmal war
+  die ALSA-Karte kurz weg („Cannot get card index for 5“). Neues Modul
+  `openpodgo_core::recall`: nach jedem Versuch wird der aktive Platz geprüft
+  (4 × 0,3 s), sonst Fallback auf `change_preset` über USB; nach einem
+  wirkungslosen MIDI-Versuch in dieser Verbindung zuerst USB; bei
+  `amidi`-Fehler wird der MIDI-Port neu gesucht; wechselt nichts, meldet die
+  Statuszeile „Das Pedal hat das Preset nicht gewechselt (MIDI und USB
+  versucht)“. Log (INFO/WARN) nennt Weg und Ergebnis (`recall s/n: …`).
+  **Nicht an der Hardware geprüft.**
 
 ## Erledigt in Sitzung 2
 
@@ -141,11 +152,17 @@ Abweichungen vom Python-Original (bewusst):
 4. **Grafikschärfe am Host prüfen** (Issue #13): Logo mit `res/` bei 100 % und
    250 % (vorher/nachher), Modell-Icons in Signalkette und Modellauswahl bei
    100 % ohne zackige Kanten; ohne `res/` weiterhin Platzhalter-Logo.
-5. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
+5. **Preset-Wechsel am Pedal prüfen** (Issue #15): Stufe 2 der Checkliste #4
+   (Punkte 5, 6a, 6b) erneut; im Log `grep "recall" ~/openpodgo-test.log`
+   zeigt, ob MIDI oder USB gewechselt hat. Wirkt auch USB nicht → Mitschnitt
+   für die Protokollanalyse. Folge-Issues vorschlagen: (a) warum MIDI-PC am
+   Pedal nicht wirkt, (b) warum die ALSA-MIDI-Karte während der Sitzung
+   verschwindet (USB-Reset beim Öffnen durch `set_active_configuration`?).
+6. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
    set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
    Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
    Ergebnisse hier eintragen.
-6. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
+7. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
 ## Befehle
