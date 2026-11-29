@@ -14,7 +14,7 @@ use openpodgo_core::{ActiveState, DeviceEvent, DeviceInfo, Io, Preset, PresetEdi
 use serde::{Deserialize, Serialize};
 
 use crate::artwork::{self, ArtworkMode};
-use crate::assets::{Assets, BYPASS_TINT};
+use crate::assets::{self, Assets, BYPASS_TINT};
 use crate::i18n::{self, Lang, tr, trf};
 use crate::theme;
 use crate::worker::{Cmd, Msg, Op, Worker};
@@ -807,13 +807,12 @@ impl PodGoApp {
     fn librarian(&mut self, ui: &mut egui::Ui) {
         ui.add_space(6.0);
         let ctx = ui.ctx().clone();
-        match self.assets.ui_image(&ctx, "PODGoLogo-small", 0) {
+        match self.assets.logo(&ctx) {
             Some(tex) => {
-                // Fit the logo into the panel (the placeholder is much larger
-                // than the official 98×21 sprite).
-                let s = tex.size_vec2();
-                let scale = (180.0 / s.x).min(34.0 / s.y);
-                ui.add(egui::Image::new((tex.id(), s * scale)));
+                // Fit the logo into the panel; the source size differs a lot
+                // (official 870×150 or 98×21, placeholder 360×96).
+                let size = assets::fit_size(tex.size_vec2(), vec2(180.0, 34.0));
+                ui.add(egui::Image::new((tex.id(), size)));
             }
             None => {
                 ui.label(RichText::new("openpodgo").font(medium(26.0)).color(Color32::WHITE));
