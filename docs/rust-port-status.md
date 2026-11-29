@@ -1,4 +1,4 @@
-# Rust-Portierung – Entwicklungsstand (2026-11-27, Sitzung 2)
+# Rust-Portierung – Entwicklungsstand (2026-11-29, Sitzung 4)
 
 Ziel: openpodgo nach Rust portieren + Linux-Desktop-App (egui/eframe 0.37).
 Entscheidungen: **egui/eframe**, **Cargo-Workspace parallel zum Python-Code**
@@ -57,7 +57,7 @@ Abweichungen vom Python-Original (bewusst):
   `Icon=openpodgo`). PNG neu erzeugen:
   `rsvg-convert -w 256 -h 256 packaging/openpodgo.svg -o crates/openpodgo-app/assets/icon-256.png`
 
-## Erledigt in Sitzung 4 (2026-11-28)
+## Erledigt in Sitzung 4 (2026-11-28/29)
 
 - `res/` mit den Line-6-Originaldateien liegt lokal (nur lokal, git-ignoriert), PR #1.
 - GUI-Zoom (Issue #2): File → Settings → „Display“, Regler 75–250 % in
@@ -65,7 +65,18 @@ Abweichungen vom Python-Original (bewusst):
   Wert in `Settings.zoom` gespeichert; `Settings` hat jetzt `#[serde(default)]`,
   ältere gespeicherte Einstellungen laden weiter. Logik in
   `crates/openpodgo-app/src/zoom.rs` (Unit-Tests), erste Tests im App-Crate.
-  **Noch nicht am Bildschirm geprüft.**
+  Vom Maintainer am Host geprüft, PR #3 gemergt.
+- Hardware-Test-Checkliste als Issue #4 angelegt (43 Kästchen, 6 Stufen von
+  „nur lesen“ bis „schreibt dauerhaft“). Noch nicht durchgeführt.
+- Ablauf: Arbeitspakete mit `/plan-item` (Plan als Issue-Kommentar) und
+  `/implement-item` (Branch `issue-<n>-…`, PR, Maintainer merged auf GitHub).
+- App am Host starten (Projekt liegt dort unter
+  `~/Claude/dev-sandbox/workspace-openpodgo-rs/openpodgo-rs`):
+  `CARGO_TARGET_DIR=~/.cache/openpodgo-target cargo run -p openpodgo-app --release`
+  (eigenes Target-Verzeichnis, damit Sandbox und Host sich nicht stören).
+- Achtung: Der Code ist **nicht** rustfmt-formatiert, es gibt keine
+  `rustfmt.toml`. `cargo fmt` formatiert das ganze Repo um – nur neue Dateien
+  mit `rustfmt` formatieren, bis das eigens erledigt ist.
 
 ## Erledigt in Sitzung 2
 
@@ -81,12 +92,13 @@ Abweichungen vom Python-Original (bewusst):
 
 1. UI-Interaktionen manuell testen (Klicks, Drag&Drop, Modellwahl, Dialoge,
    FS-Fenster) – auf Wayland nicht automatisierbar.
-2. **GUI-Zoom am Host prüfen** (Issue #2): Regler auf 150 % → wirkt erst beim
-   Loslassen; Reset; Neustart behält den Wert; Strg +/−/0 inkl. Grenzen 75/250 %;
-   Kürzel-Hinweis im Dialog.
-3. **Hardware-Test mit Pedal** (Verbinden, Presets, set_param, Modelltausch,
-   Verschieben, Speichern, Live-Sync, Import, Controller Min/Max,
-   **Undo/Redo-Sync**).
+2. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
+   set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
+   Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
+   Ergebnisse hier eintragen.
+3. Issue-Vorschläge (noch nicht angelegt): `rustfmt.toml` + einmal formatieren
+   + `cargo fmt --check` in der CI; `res/`-Grafiken bei hohem Zoom in höherer
+   Auflösung laden.
 4. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
