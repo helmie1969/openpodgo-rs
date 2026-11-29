@@ -5,10 +5,11 @@
 //! neutral placeholders (embedded in the binary), then `None` so the UI can
 //! fall back to drawn shapes and text.
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use eframe::egui::{self, Color32, ColorImage, TextureHandle, TextureOptions};
+use eframe::egui::{self, Color32, ColorImage, TextureFilter, TextureHandle, TextureOptions, Vec2};
 use openpodgo_core::{catalog, res};
 
 macro_rules! placeholders {
@@ -44,11 +45,33 @@ const PLACEHOLDERS: &[(&str, &[u8])] = placeholders![
     "images/main/PODGoLogo-small.png",
 ];
 
+/// Filtering for every texture: linear, plus linear mipmaps so that large
+/// sources (e.g. 256 px model icons drawn at 56 pt) downscale smoothly.
+pub const TEXTURE_OPTIONS: TextureOptions =
+    TextureOptions { mipmap_mode: Some(TextureFilter::Linear), ..TextureOptions::LINEAR };
+
+/// Logo images in `images/main`, best first: the large official logo
+/// (870 × 150) stays sharp at high zoom; the small sprite (98 × 21) and the
+/// embedded placeholder are fallbacks.
+const LOGO_CANDIDATES: [&str; 2] = ["PODGoLogo", "PODGoLogo-small"];
+
+/// First name in `names` for which `available` holds.
+fn pick_first<'a>(names: &[&'a str], available: impl Fn(&str) -> bool) -> Option<&'a str> {
+    names.iter().copied().find(|n| available(n))
+}
+
+/// `src` scaled to fit into `max`, keeping the aspect ratio.
+pub fn fit_size(src: Vec2, max: Vec2) -> Vec2 {
+    src * (max.x / src.x).min(max.y / src.y)
+}
+
 /// Texture cache over res/ + placeholders.
 pub struct Assets {
     res: Option<PathBuf>,
     sprite_grid: HashMap<String, (u32, u32)>,
     cache: HashMap<String, Option<TextureHandle>>,
+    /// Chosen logo image, decided once per resource folder.
+    logo_name: OnceCell<Option<&'static str>>,
 }
 
 impl Assets {
@@ -58,7 +81,7 @@ impl Assets {
             .and_then(|r| std::fs::read_to_string(r.join("images/main/imageinfo.xml")).ok())
             .map(|x| res::parse_imageinfo(&x))
             .unwrap_or_default();
-        Self { res, sprite_grid, cache: HashMap::new() }
+        Self { res, sprite_grid, cache: HashMap::new(), logo_name: OnceCell::new() }
     }
 
     /// Raw image: official res/ first, then the embedded placeholder.
@@ -84,7 +107,7 @@ impl Assets {
         let tex = make(self).map(|img| {
             let size = [img.width() as usize, img.height() as usize];
             let ci = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
-            ctx.load_texture(&key, ci, TextureOptions::LINEAR)
+            ctx.load_texture(&key, ci, TEXTURE_OPTIONS)
         });
         self.cache.insert(key, tex.clone());
         tex
@@ -151,6 +174,15 @@ impl Assets {
         })
     }
 
+    /// The app logo: the best of [`LOGO_CANDIDATES`] found in res/ or the placeholders.
+    pub fn logo(&mut self, ctx: &egui::Context) -> Option<TextureHandle> {
+        let name = *self.logo_name.get_or_init(|| {
+            pick_first(&LOGO_CANDIDATES, |n| self.load_rgba(&format!("images/main/{n}.png")).is_some())
+        });
+        let name = name?;
+        self.ui_image(ctx, name, 0)
+    }
+
     /// Font files from res/fonts (Roboto is the official app's font).
     pub fn font_file(&self, name: &str) -> Option<Vec<u8>> {
         std::fs::read(self.res.as_ref()?.join("fonts").join(name)).ok()
@@ -159,3 +191,52 @@ impl Assets {
 
 /// Tint used to draw a bypassed block's icon.
 pub const BYPASS_TINT: Color32 = Color32::from_rgba_premultiplied(90, 90, 90, 140);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{TextureFilter, vec2};
+
+    #[test]
+    fn logo_prefers_large_file() {
+        assert_eq!(pick_first(&LOGO_CANDIDATES, |_| true), Some("PODGoLogo"));
+    }
+
+    #[test]
+    fn logo_falls_back_to_small() {
+        assert_eq!(pick_first(&LOGO_CANDIDATES, |n| n == "PODGoLogo-small"), Some("PODGoLogo-small"));
+    }
+
+    #[test]
+    fn logo_none_when_nothing_available() {
+        assert_eq!(pick_first(&LOGO_CANDIDATES, |_| false), None);
+    }
+
+    #[test]
+    fn placeholder_logo_is_embedded() {
+        assert!(PLACEHOLDERS.iter().any(|(p, _)| *p == "images/main/PODGoLogo-small.png"));
+        // The large logo exists only in res/, never as a placeholder.
+        assert!(!PLACEHOLDERS.iter().any(|(p, _)| *p == "images/main/PODGoLogo.png"));
+    }
+
+    #[test]
+    fn fit_size_keeps_aspect_and_bounds() {
+        let max = vec2(180.0, 34.0);
+        for (src, want) in [
+            (vec2(870.0, 150.0), vec2(180.0, 31.03)),
+            (vec2(98.0, 21.0), vec2(158.67, 34.0)),
+            (vec2(360.0, 96.0), vec2(127.5, 34.0)),
+        ] {
+            let got = fit_size(src, max);
+            assert!((got - want).length() < 0.05, "{src:?} -> {got:?}, want {want:?}");
+            assert!(got.x <= max.x + 1e-3 && got.y <= max.y + 1e-3);
+        }
+    }
+
+    #[test]
+    fn textures_use_mipmaps() {
+        assert_eq!(TEXTURE_OPTIONS.magnification, TextureFilter::Linear);
+        assert_eq!(TEXTURE_OPTIONS.minification, TextureFilter::Linear);
+        assert_eq!(TEXTURE_OPTIONS.mipmap_mode, Some(TextureFilter::Linear));
+    }
+}
