@@ -17,9 +17,12 @@ versionierte `__pycache__/*.pyc` aus dem Index entfernt.
   in `res/`. Der Ordner bleibt **nur lokal**: per `/res/` in `.gitignore` ausgeschlossen,
   darf nie committet/gepusht werden (kein `git add -f`).
 - `/res/` war schon in `.gitignore` und war **nie** in der Git-Historie → nichts davon auf GitHub.
-- Rust-App findet res/ zur Laufzeit: Einstellung (File → Settings) → `$OPENPODGO_RES`
+- Quelle der Line-6-Artwork wählbar unter File → Settings → „Line 6 artwork“
+  (Issue #5): **Automatic** (Standard) sucht `$OPENPODGO_RES`
   → `res/` neben dem Programm / darüber → aktuelles Verzeichnis / darüber
-  → `~/.local/share/openpodgo/res`. Ohne res/: eingebettete eigene Platzhalter.
+  → `~/.local/share/openpodgo/res`; **Custom folder** nimmt genau den Ordner
+  (ungültig → Platzhalter + rote Meldung, kein stilles Ausweichen auf Auto);
+  **No Line 6 artwork** → eingebettete Platzhalter + Standardschrift.
 
 ## Fertig
 
@@ -77,6 +80,13 @@ Abweichungen vom Python-Original (bewusst):
 - Achtung: Der Code ist **nicht** rustfmt-formatiert, es gibt keine
   `rustfmt.toml`. `cargo fmt` formatiert das ganze Repo um – nur neue Dateien
   mit `rustfmt` formatieren, bis das eigens erledigt ist.
+- Line-6-Artwork-Option (Issue #5, Branch `issue-5-artwork-option`): Core
+  `res::resolve(ResChoice) -> ResStatus` ersetzt `find_res_dir` (Unit-Tests mit
+  Temp-Ordnern); App-Modul `artwork.rs` (`ArtworkMode`, Migration alter
+  Settings: gesetztes `res_dir` → Custom, sonst Auto; `status_line`);
+  `Settings.artwork_mode`, eigener Pfad bleibt beim Umschalten gespeichert.
+  Settings-Dialog: drei Optionen, Statuszeile, nummerierte Suchliste.
+  **Noch nicht am Bildschirm geprüft.**
 
 ## Erledigt in Sitzung 2
 
@@ -92,14 +102,20 @@ Abweichungen vom Python-Original (bewusst):
 
 1. UI-Interaktionen manuell testen (Klicks, Drag&Drop, Modellwahl, Dialoge,
    FS-Fenster) – auf Wayland nicht automatisierbar.
-2. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
+2. **Artwork-Option am Host prüfen** (Issue #5): „No Line 6 artwork“ → sofort
+   Platzhalter-Icons/-Logo + Standardschrift; „Automatic“ → Status „found
+   automatically“; „Custom folder“ mit gültigem Ordner (Browse… / Enter /
+   Apply) → „custom folder“; ungültiger/leerer Pfad → rote Meldung +
+   Platzhalter; Neustart behält Option und Pfad; alte Settings mit `res_dir`
+   starten als „Custom folder“.
+3. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
    set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
    Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
    Ergebnisse hier eintragen.
-3. Issue-Vorschläge (noch nicht angelegt): `rustfmt.toml` + einmal formatieren
+4. Issue-Vorschläge (noch nicht angelegt): `rustfmt.toml` + einmal formatieren
    + `cargo fmt --check` in der CI; `res/`-Grafiken bei hohem Zoom in höherer
    Auflösung laden.
-4. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
+5. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
 ## Befehle

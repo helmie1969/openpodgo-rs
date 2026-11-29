@@ -106,8 +106,10 @@ script. Never add POD Go Edit artwork (`res/`) or captures to the repo.
   Chain edits (move/bypass/clear/undo/redo) are sent as a debounced full blob
   dump (op 21, `request_chain_write`); the pedal's echo is dropped via
   `suppress_chain_echo`.
-- `res/` lookup order: settings → `$OPENPODGO_RES` → next to the binary/parents
-  → cwd/parents → `~/.local/share/openpodgo/res`, else placeholders.
+- `res/` source (`res::resolve`, setting `artwork_mode`): Auto = `$OPENPODGO_RES`
+  → next to the binary/parents → cwd/parents → `~/.local/share/openpodgo/res`;
+  Custom = exactly the configured folder (invalid → placeholders, no fallback);
+  Off = placeholders only.
 
 ## Protocol essentials
 
