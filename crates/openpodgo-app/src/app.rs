@@ -156,7 +156,7 @@ impl PodGoApp {
             midi: None,
             busy: false,
             connecting: true,
-            status: "Connecting to the POD Go…".into(),
+            status: tr("status.connecting").into(),
             setlists: vec!["Factory".into(), "User".into()],
             setlist: 0,
             presets: Vec::new(),
@@ -225,26 +225,31 @@ impl PodGoApp {
                 } else {
                     self.show_preset(state, *preset, false);
                 }
-                self.set_status(format!("{n} presets{}", if live_sync { "" } else { " · live sync unavailable" }));
+                let msg = if live_sync {
+                    trf("status.presets", &[("n", &n)])
+                } else {
+                    trf("status.presets_no_live", &[("n", &n)])
+                };
+                self.set_status(msg);
             }
             Msg::Failed(e) => {
                 if self.connecting || !self.connected() {
                     self.connecting = false;
                     self.info = None;
-                    self.set_status(format!("Not connected — {e} · Is the pedal on? Is the udev rule applied?"));
+                    self.set_status(trf("status.not_connected", &[("error", &e)]));
                 } else {
-                    self.set_status(format!("Error: {e}"));
+                    self.set_status(trf("status.error", &[("error", &e)]));
                 }
             }
             Msg::Disconnected => {
                 self.info = None;
-                self.set_status("Disconnected");
+                self.set_status(tr("status.disconnected"));
             }
             Msg::Presets { setlist, presets } => {
                 if setlist as usize == self.setlist {
                     let n = presets.len();
                     self.presets = presets;
-                    self.set_status(format!("{n} presets"));
+                    self.set_status(trf("status.presets", &[("n", &n)]));
                 }
             }
             Msg::Active { state, preset, keep_selection } => {
@@ -263,23 +268,24 @@ impl PodGoApp {
             (Op::Chain, true) => {
                 // The pedal echoes chain_changed for our own write: drop it.
                 self.suppress_chain_echo += 1;
-                self.set_status("Change applied on the pedal ✓");
+                self.set_status(tr("status.change_applied"));
             }
-            (Op::Chain, false) => self.set_status("Error applying the change on the pedal"),
+            (Op::Chain, false) => self.set_status(tr("status.change_failed")),
             (Op::Save, true) => {
                 self.modified = false;
-                self.set_status(format!("“{}” saved to slot {} ✓", self.preset_name, self.slot_text_loaded()));
+                let msg = trf("status.saved", &[("name", &self.preset_name), ("slot", &self.slot_text_loaded())]);
+                self.set_status(msg);
                 self.reload_presets(false);
             }
-            (Op::Save, false) => self.set_status("Error saving to the pedal"),
+            (Op::Save, false) => self.set_status(tr("status.save_failed")),
             (Op::Import, true) => {
                 self.suppress_chain_echo += 1;
-                self.set_status("Preset imported ✓");
+                self.set_status(tr("status.imported_pedal"));
                 self.reload_presets(false);
             }
-            (Op::Import, false) => self.set_status("Error importing the preset"),
-            (Op::Param | Op::Model, false) => self.set_status("The pedal did not acknowledge the change"),
-            (Op::Snapshot, false) => self.set_status("Snapshot change failed"),
+            (Op::Import, false) => self.set_status(tr("status.import_failed")),
+            (Op::Param | Op::Model, false) => self.set_status(tr("status.not_acknowledged")),
+            (Op::Snapshot, false) => self.set_status(tr("status.snapshot_failed")),
             _ => {}
         }
     }
@@ -305,7 +311,10 @@ impl PodGoApp {
             self.mode = Mode::Params;
         }
         self.reread_to_slot = None;
-        self.set_status(format!("“{}” ({}) — in-memory changes", state.name, slot_text(state.slot as usize)));
+        self.set_status(trf(
+            "status.preset_loaded",
+            &[("name", &state.name), ("slot", &slot_text(state.slot as usize))],
+        ));
     }
 
     fn first_occupied(&self) -> Option<usize> {
@@ -451,7 +460,7 @@ impl PodGoApp {
     fn apply_model(&mut self, slot: usize, model: &str) {
         let Some(ed) = self.editor.as_mut() else { return };
         if let Err(e) = ed.swap_model(slot, model) {
-            self.set_status(format!("Cannot load {model}: {e}"));
+            self.set_status(trf("status.cannot_load_model", &[("model", &model), ("error", &e)]));
             return;
         }
         self.selected = Sel::Slot(slot);
@@ -475,7 +484,7 @@ impl PodGoApp {
                 self.request_chain_write();
             }
             Ok(()) => {}
-            Err(e) => self.set_status(format!("move: {e}")),
+            Err(e) => self.set_status(trf("status.move_failed", &[("error", &e)])),
         }
     }
 
@@ -535,7 +544,7 @@ impl PodGoApp {
 
     fn save_to_pedal(&mut self, name: Option<String>) {
         let Some(slot) = self.loaded else {
-            self.set_status("No preset loaded to save");
+            self.set_status(tr("status.nothing_to_save"));
             return;
         };
         if let Some(n) = name {
@@ -557,8 +566,8 @@ impl PodGoApp {
             return;
         };
         match ed.to_pgp(&self.preset_name).and_then(|doc| preset::save_pgp(&doc, &path)) {
-            Ok(()) => self.set_status(format!("Exported to {}", path.display())),
-            Err(e) => self.set_status(format!("Export failed: {e}")),
+            Ok(()) => self.set_status(trf("status.exported", &[("path", &path.display())])),
+            Err(e) => self.set_status(trf("status.export_failed", &[("error", &e)])),
         }
     }
 
@@ -576,7 +585,7 @@ impl PodGoApp {
         let pgp = match preset::load_pgp(&path) {
             Ok(p) => p,
             Err(e) => {
-                self.set_status(format!("Could not import the preset: {e}"));
+                self.set_status(trf("status.import_parse_failed", &[("error", &e)]));
                 return;
             }
         };
@@ -589,9 +598,9 @@ impl PodGoApp {
         self.selected = self.first_occupied().map(Sel::Slot).unwrap_or(Sel::None);
         self.mode = Mode::Params;
         if !warnings.is_empty() {
-            self.set_status(format!("Unknown models loaded as empty slots: {}", warnings.join(", ")));
+            self.set_status(trf("status.unknown_models", &[("models", &warnings.join(", "))]));
         } else {
-            self.set_status(format!("Imported “{name}” (in memory)"));
+            self.set_status(trf("status.imported_memory", &[("name", &name)]));
         }
         if let (true, Some(slot), Ok(blob)) = (self.connected(), self.loaded, blob) {
             self.import_write = Some((blob, self.setlist as i64, slot as i64, name));
@@ -1108,7 +1117,7 @@ impl PodGoApp {
                 self.drag_from = None;
             }
             let resp = match &display {
-                Some(d) => resp.on_hover_text(format!("{d}\nDouble-click: bypass · drag: move · right-click: menu")),
+                Some(d) => resp.on_hover_text(trf("chain.block_hover", &[("name", &d)])),
                 None => resp.on_hover_text(tr("chain.empty_hover")),
             };
             let is_block = blk.is_some();

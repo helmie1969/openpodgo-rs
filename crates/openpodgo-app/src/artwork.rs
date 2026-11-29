@@ -51,13 +51,14 @@ pub fn status_line(status: &ResStatus) -> (Level, String) {
 
 /// [`status_line`] in an explicit language (English for the log).
 pub fn status_line_in(lang: Lang, status: &ResStatus) -> (Level, String) {
-    let path = |key, p: &std::path::Path| i18n::trf_in(lang, key, &[("path", &p.display())]);
     match status {
-        ResStatus::Auto(p) => (Level::Ok, path("artwork.status_auto", p)),
-        ResStatus::Custom(p) => (Level::Ok, path("artwork.status_custom", p)),
+        ResStatus::Auto(p) => (Level::Ok, i18n::trf_in(lang, "artwork.status_auto", &[("path", &p.display())])),
+        ResStatus::Custom(p) => (Level::Ok, i18n::trf_in(lang, "artwork.status_custom", &[("path", &p.display())])),
         ResStatus::NotFound => (Level::Info, i18n::lookup(lang, "artwork.status_not_found").into()),
         ResStatus::Off => (Level::Info, i18n::lookup(lang, "artwork.status_off").into()),
-        ResStatus::Invalid(p) => (Level::Error, path("artwork.status_invalid", p)),
+        ResStatus::Invalid(p) => {
+            (Level::Error, i18n::trf_in(lang, "artwork.status_invalid", &[("path", &p.display())]))
+        }
         ResStatus::NoPath => (Level::Error, i18n::lookup(lang, "artwork.status_no_path").into()),
     }
 }
