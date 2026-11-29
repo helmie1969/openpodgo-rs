@@ -64,9 +64,10 @@ impl Assets {
     /// Raw image: official res/ first, then the embedded placeholder.
     fn load_rgba(&self, rel: &str) -> Option<image::RgbaImage> {
         if let Some(root) = &self.res
-            && let Ok(img) = image::open(root.join(rel)) {
-                return Some(img.into_rgba8());
-            }
+            && let Ok(img) = image::open(root.join(rel))
+        {
+            return Some(img.into_rgba8());
+        }
         let bytes = PLACEHOLDERS.iter().find(|(p, _)| *p == rel)?.1;
         image::load_from_memory(bytes).ok().map(|i| i.into_rgba8())
     }
@@ -103,7 +104,12 @@ impl Assets {
     }
 
     /// `PG_Category_*` icon for a UI category.
-    pub fn category_icon(&mut self, ctx: &egui::Context, category: Option<&str>, preset_eq: bool) -> Option<TextureHandle> {
+    pub fn category_icon(
+        &mut self,
+        ctx: &egui::Context,
+        category: Option<&str>,
+        preset_eq: bool,
+    ) -> Option<TextureHandle> {
         let rel = format!("icons/category/{}", res::category_icon_file(category, preset_eq));
         self.texture(ctx, rel.clone(), |s| s.load_rgba(&rel))
     }

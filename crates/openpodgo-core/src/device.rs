@@ -296,10 +296,7 @@ impl<T: Transport> PodGo<T> {
             map([
                 (102, Value::from(next_tx_id())),
                 (100, Value::from(71)),
-                (
-                    101,
-                    map([(107, Value::from(setlist)), (108, Value::from(slot)), (109, mp::nul_str(name))]),
-                ),
+                (101, map([(107, Value::from(setlist)), (108, Value::from(slot)), (109, mp::nul_str(name))])),
             ])
         })
     }

@@ -100,7 +100,8 @@ pub fn stream_presets(t: &mut dyn Transport, s: &mut Session, setlist: u8) -> Re
         if scan_preset_entries(&buf).len() >= packets::PRESET_COUNT {
             break;
         }
-        offset = offset.checked_add(packets::CHUNK_OFFSET_STEP).ok_or_else(|| decode_err("stream offset overflows u32"))?;
+        offset =
+            offset.checked_add(packets::CHUNK_OFFSET_STEP).ok_or_else(|| decode_err("stream offset overflows u32"))?;
         seq = packets::next_seq(seq);
     }
     log::info!("Preset stream: {chunks} chunks, {} bytes", buf.len());

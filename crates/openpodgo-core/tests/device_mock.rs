@@ -75,9 +75,7 @@ impl Transport for FakePedal {
             }
             packets::WRITE_SRC if cmd == 0x04 && data.len() > 24 && data[16..20] == packets::WRITE_SUBHEADER => {
                 // A write command: 16 B ack + framed echo carrying the status.
-                let tx = packets::decode_open_body(data)
-                    .and_then(|b| mp::get(&b, 102).cloned())
-                    .unwrap_or(Value::Nil);
+                let tx = packets::decode_open_body(data).and_then(|b| mp::get(&b, 102).cloned()).unwrap_or(Value::Nil);
                 let status = p.write_status;
                 p.queue.push_back(mirrored_ack(data));
                 let echo = map([(102, tx), (103, Value::from(status)), (104, Value::Nil)]);
@@ -185,7 +183,10 @@ fn rejected_write_retries_once_with_reconnect() {
     assert!(!dev.save_preset(1, 9, "BassPreset").unwrap());
     let w = written(&pedal);
     let handshakes = w.iter().filter(|p| p.as_slice() == WriteSession::WRITE_HANDSHAKE).count();
-    let saves = w.iter().filter(|p| packets::decode_open_body(p).is_some_and(|b| mp::get(&b, 100).and_then(mp::as_int) == Some(71))).count();
+    let saves = w
+        .iter()
+        .filter(|p| packets::decode_open_body(p).is_some_and(|b| mp::get(&b, 100).and_then(mp::as_int) == Some(71)))
+        .count();
     assert_eq!(handshakes, 2, "initial open + forced reconnect");
     assert_eq!(saves, 2, "one retry");
     let body = packets::decode_open_body(w.iter().rev().find(|p| p.len() > 24 && p[4] == 0x80).unwrap()).unwrap();
@@ -198,7 +199,8 @@ fn chain_dump_is_fragmented_and_followed_by_apply_ops() {
     // The pedal answers op 21 with {103: 1} when it applies the chain.
     pedal.0.lock().unwrap().write_status = 1;
     clear(&pedal);
-    let blob: Vec<u8> = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/spec02_obj22_blob.bin")).unwrap();
+    let blob: Vec<u8> =
+        std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/spec02_obj22_blob.bin")).unwrap();
     // FakePedal only echoes single-frame commands; the chunked dump gets the
     // status from the last frame it recognizes, so accept either outcome but
     // verify the wire shape.

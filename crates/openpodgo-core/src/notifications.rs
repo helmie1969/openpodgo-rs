@@ -28,25 +28,58 @@ const BODY_OFFSETS: [usize; 3] = [24, 16, 20];
 /// A decoded pedal notification.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DeviceEvent {
-    SetParam { block: Option<i64>, param: Option<i64>, value: Option<f64> },
+    SetParam {
+        block: Option<i64>,
+        param: Option<i64>,
+        value: Option<f64>,
+    },
     /// Bypass toggle (no value).
-    Bypass { block: Option<i64>, param: Option<i64> },
+    Bypass {
+        block: Option<i64>,
+        param: Option<i64>,
+    },
     /// ABSOLUTE block enabled state (op 49 with key 59) — authoritative.
-    BypassState { block: Option<i64>, enabled: bool },
-    Snapshot { snapshot: Option<i64> },
+    BypassState {
+        block: Option<i64>,
+        enabled: bool,
+    },
+    Snapshot {
+        snapshot: Option<i64>,
+    },
     /// Structural chain change (op 21, or op 49 with from/to slot).
-    ChainChanged { from_slot: Option<i64>, to_slot: Option<i64> },
-    AssignmentChanged { block: Option<i64>, fs: Option<i64>, controller: Option<i64> },
-    PresetLoaded { setlist: Option<i64>, slot: Option<i64> },
-    PresetSaved { setlist: Option<i64>, slot: Option<i64> },
-    PresetName { setlist: Option<i64>, slot: Option<i64>, name: String },
-    Tempo { param_id: Option<i64>, value: Option<f64> },
+    ChainChanged {
+        from_slot: Option<i64>,
+        to_slot: Option<i64>,
+    },
+    AssignmentChanged {
+        block: Option<i64>,
+        fs: Option<i64>,
+        controller: Option<i64>,
+    },
+    PresetLoaded {
+        setlist: Option<i64>,
+        slot: Option<i64>,
+    },
+    PresetSaved {
+        setlist: Option<i64>,
+        slot: Option<i64>,
+    },
+    PresetName {
+        setlist: Option<i64>,
+        slot: Option<i64>,
+        name: String,
+    },
+    Tempo {
+        param_id: Option<i64>,
+        value: Option<f64>,
+    },
 }
 
 fn decode_body(raw: &[u8]) -> Option<Value> {
-    BODY_OFFSETS.iter().filter(|&&o| o < raw.len()).find_map(|&o| {
-        mp::unpack(&raw[o..]).ok().filter(|v| mp::has(v, 105))
-    })
+    BODY_OFFSETS
+        .iter()
+        .filter(|&&o| o < raw.len())
+        .find_map(|&o| mp::unpack(&raw[o..]).ok().filter(|v| mp::has(v, 105)))
 }
 
 /// Decode a raw packet from the event channel; `None` if not a notification
@@ -80,10 +113,9 @@ pub fn parse_notification(raw: &[u8]) -> Option<DeviceEvent> {
             // Reorder done ON the pedal (bursts of adjacent shifts).
             DeviceEvent::ChainChanged { from_slot: int(75), to_slot: int(76) }
         }
-        OP_BLOCK_STATE if mp::has(inner, 59) => DeviceEvent::BypassState {
-            block: int(98),
-            enabled: mp::get(inner, 59).is_some_and(mp::truthy),
-        },
+        OP_BLOCK_STATE if mp::has(inner, 59) => {
+            DeviceEvent::BypassState { block: int(98), enabled: mp::get(inner, 59).is_some_and(mp::truthy) }
+        }
         OP_SNAPSHOT_A | OP_SNAPSHOT_B => DeviceEvent::Snapshot { snapshot: int(92) },
         OP_CHAIN_CHANGED => DeviceEvent::ChainChanged { from_slot: None, to_slot: None },
         OP_FS_ASSIGN | OP_CTRL_ASSIGN => {

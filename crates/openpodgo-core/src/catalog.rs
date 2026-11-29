@@ -26,7 +26,10 @@ const SEED_MODELS: &[(i64, &str, &[&str])] = &[
     (
         30,
         "HD2_AmpMandarin80",
-        &["Drive", "Bass", "Mid", "Treble", "Presence", "ChVol", "Master", "Sag", "Hum", "Ripple", "Bias", "BiasX", "FAC"],
+        &[
+            "Drive", "Bass", "Mid", "Treble", "Presence", "ChVol", "Master", "Sag", "Hum", "Ripple", "Bias", "BiasX",
+            "FAC",
+        ],
     ),
     // Cabs: EarlyReflections goes BEFORE Level (PodGo.sym).
     (60, "HD2_Cab4x10Rhino", &["Distance", "LowCut", "HighCut", "EarlyReflections", "Level", "@mic"]),
@@ -40,16 +43,35 @@ const SEED_MODELS: &[(i64, &str, &[&str])] = &[
     (
         255,
         "HD2_FilterAutoFilterStereo",
-        &["Mode", "FilterGain", "FilterQ", "Sens", "Attack", "Decay", "Frequency", "FreqDepth", "Direction", "Mix", "Level"],
+        &[
+            "Mode",
+            "FilterGain",
+            "FilterQ",
+            "Sens",
+            "Attack",
+            "Decay",
+            "Frequency",
+            "FreqDepth",
+            "Direction",
+            "Mix",
+            "Level",
+        ],
     ),
-    (334, "HD2_DL4DigDelay", &["Time", "Feedback", "Bass", "Treble", "Mix", "Level", "SyncSelect1", "TempoSync1", "@trails"]),
+    (
+        334,
+        "HD2_DL4DigDelay",
+        &["Time", "Feedback", "Bass", "Treble", "Mix", "Level", "SyncSelect1", "TempoSync1", "@trails"],
+    ),
     (366, "HD2_DM4TubeDrive", &["Drive", "Bass", "Mid", "Treble", "Output"]),
     (371, "HD2_FM4Growler", &["Speed", "Freq", "Q", "Pitch", "Mix", "Level", "SyncSelect1", "TempoSync1"]),
     (404, "HD2_MM4ScriptPhase", &["Speed", "Level", "SyncSelect1", "TempoSync1"]),
     (
         472,
         "HD2_EQ_STATIC_ParametricStereo",
-        &["LowFreq", "LowQ", "LowGain", "MidFreq", "MidQ", "MidGain", "HighFreq", "HighQ", "HighGain", "LowCut", "HighCut", "Level"],
+        &[
+            "LowFreq", "LowQ", "LowGain", "MidFreq", "MidQ", "MidGain", "HighFreq", "HighQ", "HighGain", "LowCut",
+            "HighCut", "Level",
+        ],
     ),
 ];
 
@@ -284,9 +306,10 @@ pub fn control_spec(display_type: Option<&str>) -> Option<ControlSpec> {
         entry = CONTROLS.get(alias);
     }
     let entry = entry?;
-    let labels = entry.get("format").and_then(Json::as_array).and_then(|a| {
-        a.iter().map(|x| x.as_str().map(str::to_string)).collect::<Option<Vec<_>>>()
-    });
+    let labels = entry
+        .get("format")
+        .and_then(Json::as_array)
+        .and_then(|a| a.iter().map(|x| x.as_str().map(str::to_string)).collect::<Option<Vec<_>>>());
     Some(ControlSpec {
         is_discrete: entry.get("isDiscrete").and_then(Json::as_bool).unwrap_or(false),
         control_type: json_str(entry.get("controlType")),
@@ -301,8 +324,22 @@ pub const EFFECT_GROUP: &[&str] = &["Dist", "Dyn", "EQ", "Mod", "Delay", "Reverb
 pub const LOCKED_CATEGORIES: &[&str] = &["Amp", "Cab", "Vol", "Wah", "Send/Return"];
 
 /// Order of the category row (like the official Model Select).
-pub const CATEGORY_ORDER: &[&str] =
-    &["Amp", "Cab", "Dist", "Dyn", "EQ", "Mod", "Delay", "Reverb", "Pitch", "Filter", "Wah", "Vol", "Send/Return", "Looper"];
+pub const CATEGORY_ORDER: &[&str] = &[
+    "Amp",
+    "Cab",
+    "Dist",
+    "Dyn",
+    "EQ",
+    "Mod",
+    "Delay",
+    "Reverb",
+    "Pitch",
+    "Filter",
+    "Wah",
+    "Vol",
+    "Send/Return",
+    "Looper",
+];
 
 /// Subcategories present in `category` (e.g. Amp → [Amp, Preamp]).
 pub fn subcategories(category: &str) -> Vec<String> {
@@ -357,10 +394,9 @@ pub fn io_param_meta(io: crate::editor::Io) -> Vec<(&'static str, &'static str, 
             ("threshold", "Threshold", p(-96.0, 0.0, false, 1, "volume")),
             ("decay", "Decay", p(0.01, 1.0, false, 1, "time_ms")),
         ],
-        crate::editor::Io::Output => vec![
-            ("pan", "Pan", p(0.0, 1.0, false, 1, "pan")),
-            ("gain", "Level", p(-120.0, 20.0, false, 1, "volume")),
-        ],
+        crate::editor::Io::Output => {
+            vec![("pan", "Pan", p(0.0, 1.0, false, 1, "pan")), ("gain", "Level", p(-120.0, 20.0, false, 1, "volume"))]
+        }
     }
 }
 
@@ -404,8 +440,24 @@ pub fn short_name(model_name: &str) -> String {
         }
     }
     const STRIP_WORDS: &[&str] = &[
-        "Compressor", "Preamp", "Delay", "Reverb", "Chorus", "Flanger", "Phaser", "Rotary", "Tremolo", "Filter",
-        "Pitch", "Synth", "Dist", "Amp", "Cab", "Wah", "Vol", "EQ",
+        "Compressor",
+        "Preamp",
+        "Delay",
+        "Reverb",
+        "Chorus",
+        "Flanger",
+        "Phaser",
+        "Rotary",
+        "Tremolo",
+        "Filter",
+        "Pitch",
+        "Synth",
+        "Dist",
+        "Amp",
+        "Cab",
+        "Wah",
+        "Vol",
+        "EQ",
     ];
     for w in STRIP_WORDS {
         if name.starts_with(w) && name.len() > w.len() {

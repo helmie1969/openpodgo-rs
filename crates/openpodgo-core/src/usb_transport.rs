@@ -17,12 +17,8 @@ pub const VENDOR_ID: u16 = 0x0E41;
 /// Known PIDs of the Helix/HX family (reference). The POD Go PID is
 /// autodetected: any Line 6 device exposing a vendor-specific interface with a
 /// pair of bulk endpoints is a candidate.
-pub const KNOWN_PRODUCT_IDS: &[(u16, &str)] = &[
-    (0x4247, "POD Go"),
-    (0x4246, "HX Stomp"),
-    (0x4253, "HX Stomp XL"),
-    (0x5055, "HX Stomp (alt)"),
-];
+pub const KNOWN_PRODUCT_IDS: &[(u16, &str)] =
+    &[(0x4247, "POD Go"), (0x4246, "HX Stomp"), (0x4253, "HX Stomp XL"), (0x5055, "HX Stomp (alt)")];
 
 pub const USB_CLASS_VENDOR_SPECIFIC: u8 = 0xFF;
 pub const READ_BUFFER: usize = 512;
@@ -105,8 +101,7 @@ pub trait Transport: Send {
     /// `IN[4:8] == OUT[6:8] + OUT[4:6]`. Packets from other channels are
     /// discarded until it is found or the timeout expires.
     fn request(&mut self, data: &[u8], timeout_ms: u64) -> Result<Vec<u8>, TransportError> {
-        let expected: Option<[u8; 4]> =
-            (data.len() >= 8).then(|| [data[6], data[7], data[4], data[5]]);
+        let expected: Option<[u8; 4]> = (data.len() >= 8).then(|| [data[6], data[7], data[4], data[5]]);
         self.write(data, timeout_ms)?;
         let deadline = Instant::now() + Duration::from_millis(timeout_ms);
         loop {
@@ -117,11 +112,7 @@ pub trait Transport: Send {
                 Some(_) if resp.len() < 8 => return Ok(resp),
                 Some(exp) if resp[4..8] == exp => return Ok(resp),
                 Some(exp) => {
-                    log::debug!(
-                        "request: discarded packet from channel {:02x?} (expected {:02x?})",
-                        &resp[4..8],
-                        exp
-                    );
+                    log::debug!("request: discarded packet from channel {:02x?} (expected {:02x?})", &resp[4..8], exp);
                     if Instant::now() >= deadline {
                         return Err(TransportError::Timeout(format!(
                             "no response from channel {exp:02x?} within {timeout_ms} ms \
@@ -249,12 +240,12 @@ impl UsbTransport {
 
 impl Transport for UsbTransport {
     fn write(&mut self, data: &[u8], timeout_ms: u64) -> Result<usize, TransportError> {
-        self.handle
-            .write_bulk(self.info.ep_out, data, Duration::from_millis(timeout_ms.max(1)))
-            .map_err(|e| match usb_err(e) {
+        self.handle.write_bulk(self.info.ep_out, data, Duration::from_millis(timeout_ms.max(1))).map_err(|e| {
+            match usb_err(e) {
                 TransportError::Usb(m) => TransportError::Usb(format!("bulk write failure: {m}")),
                 other => other,
-            })
+            }
+        })
     }
 
     fn read(&mut self, timeout_ms: u64) -> Result<Vec<u8>, TransportError> {

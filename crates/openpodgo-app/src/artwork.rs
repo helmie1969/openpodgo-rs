@@ -19,11 +19,7 @@ pub enum ArtworkMode {
 /// Mode in effect. `None` means settings from a version before this option:
 /// a stored `res_dir` was a custom folder, otherwise auto-detect.
 pub fn effective_mode(mode: Option<ArtworkMode>, res_dir: Option<&Path>) -> ArtworkMode {
-    mode.unwrap_or(if res_dir.is_some() {
-        ArtworkMode::Custom
-    } else {
-        ArtworkMode::Auto
-    })
+    mode.unwrap_or(if res_dir.is_some() { ArtworkMode::Custom } else { ArtworkMode::Auto })
 }
 
 /// The core lookup choice for a mode and the stored custom folder.
@@ -49,30 +45,14 @@ pub enum Level {
 /// One-line, user-facing description of the resolved artwork source.
 pub fn status_line(status: &ResStatus) -> (Level, String) {
     match status {
-        ResStatus::Auto(p) => (
-            Level::Ok,
-            format!("In use: {} (next to the program)", p.display()),
-        ),
-        ResStatus::Custom(p) => (
-            Level::Ok,
-            format!("In use: {} (custom folder)", p.display()),
-        ),
-        ResStatus::NotFound => (
-            Level::Info,
-            "No res/ next to the program \u{2013} neutral placeholders".into(),
-        ),
+        ResStatus::Auto(p) => (Level::Ok, format!("In use: {} (next to the program)", p.display())),
+        ResStatus::Custom(p) => (Level::Ok, format!("In use: {} (custom folder)", p.display())),
+        ResStatus::NotFound => (Level::Info, "No res/ next to the program \u{2013} neutral placeholders".into()),
         ResStatus::Off => (Level::Info, "Off \u{2013} neutral placeholders".into()),
-        ResStatus::Invalid(p) => (
-            Level::Error,
-            format!(
-                "Invalid folder (no icons/models/): {} \u{2013} neutral placeholders",
-                p.display()
-            ),
-        ),
-        ResStatus::NoPath => (
-            Level::Error,
-            "No folder set \u{2013} neutral placeholders".into(),
-        ),
+        ResStatus::Invalid(p) => {
+            (Level::Error, format!("Invalid folder (no icons/models/): {} \u{2013} neutral placeholders", p.display()))
+        }
+        ResStatus::NoPath => (Level::Error, "No folder set \u{2013} neutral placeholders".into()),
     }
 }
 
@@ -83,18 +63,9 @@ mod tests {
     #[test]
     fn status_lines() {
         let p = std::path::PathBuf::from("/x");
-        assert_eq!(
-            status_line(&ResStatus::Off),
-            (Level::Info, "Off \u{2013} neutral placeholders".into())
-        );
-        assert_eq!(
-            status_line(&ResStatus::Auto(p.clone())),
-            (Level::Ok, "In use: /x (next to the program)".into())
-        );
-        assert_eq!(
-            status_line(&ResStatus::Custom(p.clone())),
-            (Level::Ok, "In use: /x (custom folder)".into())
-        );
+        assert_eq!(status_line(&ResStatus::Off), (Level::Info, "Off \u{2013} neutral placeholders".into()));
+        assert_eq!(status_line(&ResStatus::Auto(p.clone())), (Level::Ok, "In use: /x (next to the program)".into()));
+        assert_eq!(status_line(&ResStatus::Custom(p.clone())), (Level::Ok, "In use: /x (custom folder)".into()));
         assert_eq!(status_line(&ResStatus::Invalid(p)).0, Level::Error);
         assert_eq!(status_line(&ResStatus::NoPath).0, Level::Error);
         assert_eq!(status_line(&ResStatus::NotFound).0, Level::Info);
@@ -118,9 +89,6 @@ mod tests {
         let p = Path::new("/x");
         assert_eq!(choice(Some(ArtworkMode::Off), Some(p)), ResChoice::Off);
         assert_eq!(choice(Some(ArtworkMode::Auto), Some(p)), ResChoice::Auto);
-        assert_eq!(
-            choice(Some(ArtworkMode::Custom), None),
-            ResChoice::Custom(None)
-        );
+        assert_eq!(choice(Some(ArtworkMode::Custom), None), ResChoice::Custom(None));
     }
 }
