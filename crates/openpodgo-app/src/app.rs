@@ -82,6 +82,8 @@ enum Pending {
 pub struct PodGoApp {
     worker: Worker,
     assets: Assets,
+    /// How the Line 6 artwork source resolved (shown in the settings).
+    res_status: res::ResStatus,
     settings: Settings,
 
     info: Option<DeviceInfo>,
@@ -131,9 +133,9 @@ pub struct PodGoApp {
 impl PodGoApp {
     pub fn new(cc: &eframe::CreationContext<'_>, initial_file: Option<PathBuf>) -> Self {
         let settings: Settings = cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)).unwrap_or_default();
-        let res_dir = res_choice(&settings).dir().map(Path::to_path_buf);
-        log::info!("POD Go Edit resources: {}", res_dir.as_ref().map(|p| p.display().to_string()).unwrap_or("not found (placeholders)".into()));
-        let assets = Assets::new(res_dir);
+        let res_status = resolve_artwork(&settings);
+        log::info!("Line 6 artwork: {}", artwork::status_line(&res_status).1);
+        let assets = Assets::new(res_status.dir().map(Path::to_path_buf));
         theme::apply(&cc.egui_ctx);
         cc.egui_ctx.set_zoom_factor(zoom::sanitize(settings.zoom));
         install_fonts(&cc.egui_ctx, &assets);
@@ -143,6 +145,7 @@ impl PodGoApp {
         let mut app = Self {
             worker,
             assets,
+            res_status,
             live_sync: settings.live_sync,
             settings,
             info: None,
@@ -585,8 +588,9 @@ impl PodGoApp {
     }
 
     fn reload_assets(&mut self, ctx: &egui::Context) {
-        let dir = res_choice(&self.settings).dir().map(Path::to_path_buf);
-        self.assets = Assets::new(dir);
+        self.res_status = resolve_artwork(&self.settings);
+        log::info!("Line 6 artwork: {}", artwork::status_line(&self.res_status).1);
+        self.assets = Assets::new(self.res_status.dir().map(Path::to_path_buf));
         install_fonts(ctx, &self.assets);
     }
 
@@ -628,7 +632,7 @@ impl PodGoApp {
 }
 
 /// Resolve the configured artwork source.
-fn res_choice(settings: &Settings) -> res::ResStatus {
+fn resolve_artwork(settings: &Settings) -> res::ResStatus {
     res::resolve(artwork::choice(settings.artwork_mode, settings.res_dir.as_deref()))
 }
 
