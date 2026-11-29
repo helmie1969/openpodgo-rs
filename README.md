@@ -66,17 +66,22 @@ openpodgo-rs ships **no** Line 6 / POD Go Edit artwork. Without it, the app
 falls back to neutral placeholder icons (fully usable). For the real model
 thumbnails and category icons, supply the `res/` folder of an existing
 **POD Go Edit** installation (same as for
-[openpodgo](https://github.com/agarat/openpodgo#icons--artwork)). The app looks
-for `res/` in this order:
+[openpodgo](https://github.com/agarat/openpodgo#icons--artwork)).
 
-1. the folder chosen in *File → Settings*
-2. `$OPENPODGO_RES`
-3. a `res/` next to the program (or in a parent directory)
-4. the current directory (or a parent)
-5. `~/.local/share/openpodgo/res`
+*File → Settings → Line 6 artwork* offers three choices:
 
-```bash
-mkdir -p ~/.local/share/openpodgo && cp -r "<POD Go Edit>/res" ~/.local/share/openpodgo/res
+- **Automatic** (default) – uses `res/` in the same folder as the
+  `openpodgo` executable (release layout); no other place is searched
+- **Custom folder** – a `res/` anywhere else, connected by its path (it must
+  contain `icons/models/`; an invalid folder shows an error and uses the
+  placeholders, it does not fall back to *Automatic*)
+- **No Line 6 artwork** – neutral placeholders and the default font, even if a
+  `res/` folder exists
+
+```text
+openpodgo/
+├── openpodgo        # executable
+└── res/             # copied from your POD Go Edit installation
 ```
 
 `res/` is git-ignored and is **never** redistributed by this project.

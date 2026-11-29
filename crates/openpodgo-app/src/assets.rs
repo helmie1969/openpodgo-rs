@@ -6,7 +6,7 @@
 //! fall back to drawn shapes and text.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use eframe::egui::{self, Color32, ColorImage, TextureHandle, TextureOptions};
 use openpodgo_core::{catalog, res};
@@ -59,10 +59,6 @@ impl Assets {
             .map(|x| res::parse_imageinfo(&x))
             .unwrap_or_default();
         Self { res, sprite_grid, cache: HashMap::new() }
-    }
-
-    pub fn res_dir(&self) -> Option<&Path> {
-        self.res.as_deref()
     }
 
     /// Raw image: official res/ first, then the embedded placeholder.

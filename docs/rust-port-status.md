@@ -1,4 +1,4 @@
-# Rust-Portierung – Entwicklungsstand (2026-11-27, Sitzung 2)
+# Rust-Portierung – Entwicklungsstand (2026-11-29, Sitzung 4)
 
 Ziel: openpodgo nach Rust portieren + Linux-Desktop-App (egui/eframe 0.37).
 Entscheidungen: **egui/eframe**, **Cargo-Workspace parallel zum Python-Code**
@@ -17,9 +17,12 @@ versionierte `__pycache__/*.pyc` aus dem Index entfernt.
   in `res/`. Der Ordner bleibt **nur lokal**: per `/res/` in `.gitignore` ausgeschlossen,
   darf nie committet/gepusht werden (kein `git add -f`).
 - `/res/` war schon in `.gitignore` und war **nie** in der Git-Historie → nichts davon auf GitHub.
-- Rust-App findet res/ zur Laufzeit: Einstellung (File → Settings) → `$OPENPODGO_RES`
-  → `res/` neben dem Programm / darüber → aktuelles Verzeichnis / darüber
-  → `~/.local/share/openpodgo/res`. Ohne res/: eingebettete eigene Platzhalter.
+- Quelle der Line-6-Artwork wählbar unter File → Settings → „Line 6 artwork“
+  (Issue #5): **Automatic** (Standard) nimmt nur `res/` im selben Ordner wie
+  die ausführbare Datei (Release-Layout; keine Elternordner, kein
+  `$OPENPODGO_RES`, kein `~/.local/share`); **Custom folder** nimmt genau den
+  Ordner (ungültig → Platzhalter + rote Meldung, kein stilles Ausweichen auf Auto);
+  **No Line 6 artwork** → eingebettete Platzhalter + Standardschrift.
 
 ## Fertig
 
@@ -57,7 +60,7 @@ Abweichungen vom Python-Original (bewusst):
   `Icon=openpodgo`). PNG neu erzeugen:
   `rsvg-convert -w 256 -h 256 packaging/openpodgo.svg -o crates/openpodgo-app/assets/icon-256.png`
 
-## Erledigt in Sitzung 4 (2026-11-28)
+## Erledigt in Sitzung 4 (2026-11-28/29)
 
 - `res/` mit den Line-6-Originaldateien liegt lokal (nur lokal, git-ignoriert), PR #1.
 - GUI-Zoom (Issue #2): File → Settings → „Display“, Regler 75–250 % in
@@ -65,6 +68,28 @@ Abweichungen vom Python-Original (bewusst):
   Wert in `Settings.zoom` gespeichert; `Settings` hat jetzt `#[serde(default)]`,
   ältere gespeicherte Einstellungen laden weiter. Logik in
   `crates/openpodgo-app/src/zoom.rs` (Unit-Tests), erste Tests im App-Crate.
+  Vom Maintainer am Host geprüft, PR #3 gemergt.
+- Hardware-Test-Checkliste als Issue #4 angelegt (43 Kästchen, 6 Stufen von
+  „nur lesen“ bis „schreibt dauerhaft“). Noch nicht durchgeführt.
+- Ablauf: Arbeitspakete mit `/plan-item` (Plan als Issue-Kommentar) und
+  `/implement-item` (Branch `issue-<n>-…`, PR, Maintainer merged auf GitHub).
+- App am Host starten (Projekt liegt dort unter
+  `~/Claude/dev-sandbox/workspace-openpodgo-rs/openpodgo-rs`):
+  `CARGO_TARGET_DIR=~/.cache/openpodgo-target cargo run -p openpodgo-app --release`
+  (eigenes Target-Verzeichnis, damit Sandbox und Host sich nicht stören).
+- Achtung: Der Code ist **nicht** rustfmt-formatiert, es gibt keine
+  `rustfmt.toml`. `cargo fmt` formatiert das ganze Repo um – nur neue Dateien
+  mit `rustfmt` formatieren, bis das eigens erledigt ist.
+- Line-6-Artwork-Option (Issue #5, Branch `issue-5-artwork-option`): Core
+  `res::resolve(ResChoice) -> ResStatus` ersetzt `find_res_dir` (Unit-Tests mit
+  Temp-Ordnern); App-Modul `artwork.rs` (`ArtworkMode`, Migration alter
+  Settings: gesetztes `res_dir` → Custom, sonst Auto; `status_line`);
+  `Settings.artwork_mode`, eigener Pfad bleibt beim Umschalten gespeichert.
+  Settings-Dialog: drei Optionen, Statuszeile, bei Automatic der konkrete
+  Pfad `<Programmordner>/res`. Auf Wunsch des Maintainers sucht Automatic
+  nur neben der ausführbaren Datei (Planänderung im Issue).
+  Folge für den Host-Start mit `CARGO_TARGET_DIR=~/.cache/openpodgo-target`:
+  dort liegt kein `res/` → einmal „Custom folder“ auf `<Projekt>/res` setzen.
   **Noch nicht am Bildschirm geprüft.**
 
 ## Erledigt in Sitzung 2
@@ -81,13 +106,20 @@ Abweichungen vom Python-Original (bewusst):
 
 1. UI-Interaktionen manuell testen (Klicks, Drag&Drop, Modellwahl, Dialoge,
    FS-Fenster) – auf Wayland nicht automatisierbar.
-2. **GUI-Zoom am Host prüfen** (Issue #2): Regler auf 150 % → wirkt erst beim
-   Loslassen; Reset; Neustart behält den Wert; Strg +/−/0 inkl. Grenzen 75/250 %;
-   Kürzel-Hinweis im Dialog.
-3. **Hardware-Test mit Pedal** (Verbinden, Presets, set_param, Modelltausch,
-   Verschieben, Speichern, Live-Sync, Import, Controller Min/Max,
-   **Undo/Redo-Sync**).
-4. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
+2. **Artwork-Option am Host prüfen** (Issue #5): „No Line 6 artwork“ → sofort
+   Platzhalter-Icons/-Logo + Standardschrift; „Automatic“ → Status „next to
+   the program“ bzw. „No res/ next to the program“; „Custom folder“ mit gültigem Ordner (Browse… / Enter /
+   Apply) → „custom folder“; ungültiger/leerer Pfad → rote Meldung +
+   Platzhalter; Neustart behält Option und Pfad; alte Settings mit `res_dir`
+   starten als „Custom folder“.
+3. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
+   set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
+   Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
+   Ergebnisse hier eintragen.
+4. Issue-Vorschläge (noch nicht angelegt): `rustfmt.toml` + einmal formatieren
+   + `cargo fmt --check` in der CI; `res/`-Grafiken bei hohem Zoom in höherer
+   Auflösung laden.
+5. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
 ## Befehle

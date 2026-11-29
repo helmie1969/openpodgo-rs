@@ -1,6 +1,6 @@
 //! Main window: librarian, toolbar, signal flow and inspector.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{
@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::assets::{Assets, BYPASS_TINT};
 use crate::theme;
 use crate::worker::{Cmd, Msg, Op, Worker};
+use crate::artwork::{self, ArtworkMode};
 use crate::zoom;
 
 const SETTINGS_KEY: &str = "openpodgo.settings";
@@ -41,8 +42,11 @@ type Action = Box<dyn FnOnce(&mut PodGoApp)>;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Explicit POD Go Edit `res/` folder (None = auto-detect).
+    /// Custom POD Go Edit `res/` folder; kept while another mode is active.
     pub res_dir: Option<PathBuf>,
+    /// Line 6 artwork source; `None` = stored by an older version, see
+    /// [`artwork::effective_mode`].
+    pub artwork_mode: Option<ArtworkMode>,
     pub live_sync: bool,
     /// GUI zoom factor (1.0 = system scaling), see [`zoom`].
     pub zoom: f32,
@@ -50,7 +54,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { res_dir: None, live_sync: true, zoom: zoom::DEFAULT }
+        Self { res_dir: None, artwork_mode: None, live_sync: true, zoom: zoom::DEFAULT }
     }
 }
 
@@ -78,6 +82,8 @@ enum Pending {
 pub struct PodGoApp {
     worker: Worker,
     assets: Assets,
+    /// How the Line 6 artwork source resolved (shown in the settings).
+    res_status: res::ResStatus,
     settings: Settings,
 
     info: Option<DeviceInfo>,
@@ -127,9 +133,9 @@ pub struct PodGoApp {
 impl PodGoApp {
     pub fn new(cc: &eframe::CreationContext<'_>, initial_file: Option<PathBuf>) -> Self {
         let settings: Settings = cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)).unwrap_or_default();
-        let res_dir = res::find_res_dir(settings.res_dir.as_deref());
-        log::info!("POD Go Edit resources: {}", res_dir.as_ref().map(|p| p.display().to_string()).unwrap_or("not found (placeholders)".into()));
-        let assets = Assets::new(res_dir);
+        let res_status = resolve_artwork(&settings);
+        log::info!("Line 6 artwork: {}", artwork::status_line(&res_status).1);
+        let assets = Assets::new(res_status.dir().map(Path::to_path_buf));
         theme::apply(&cc.egui_ctx);
         cc.egui_ctx.set_zoom_factor(zoom::sanitize(settings.zoom));
         install_fonts(&cc.egui_ctx, &assets);
@@ -139,6 +145,7 @@ impl PodGoApp {
         let mut app = Self {
             worker,
             assets,
+            res_status,
             live_sync: settings.live_sync,
             settings,
             info: None,
@@ -581,8 +588,9 @@ impl PodGoApp {
     }
 
     fn reload_assets(&mut self, ctx: &egui::Context) {
-        let dir = res::find_res_dir(self.settings.res_dir.as_deref());
-        self.assets = Assets::new(dir);
+        self.res_status = resolve_artwork(&self.settings);
+        log::info!("Line 6 artwork: {}", artwork::status_line(&self.res_status).1);
+        self.assets = Assets::new(self.res_status.dir().map(Path::to_path_buf));
         install_fonts(ctx, &self.assets);
     }
 
@@ -621,6 +629,11 @@ impl PodGoApp {
                 self.toggle_bypass(s);
             }
     }
+}
+
+/// Resolve the configured artwork source.
+fn resolve_artwork(settings: &Settings) -> res::ResStatus {
+    res::resolve(artwork::choice(settings.artwork_mode, settings.res_dir.as_deref()))
 }
 
 fn slot_text(position: usize) -> String {
@@ -1508,48 +1521,60 @@ impl PodGoApp {
                 });
                 ui.label(RichText::new("Shortcuts: Ctrl + (zoom in), Ctrl − (zoom out), Ctrl 0 (reset)").small().color(theme::LABEL));
                 ui.separator();
-                ui.heading("POD Go Edit resources (res/)");
+                ui.heading("Line 6 artwork");
                 ui.label(
-                    "Icons, artwork and fonts of the official POD Go Edit are proprietary and are not part of \
-                     openpodgo. Copy the res/ folder of your own POD Go Edit installation and point openpodgo to it.",
+                    "Icons, images and fonts of the official POD Go Edit are proprietary and never shipped with \
+                     openpodgo. They come from the res/ folder of your own POD Go Edit installation.",
                 );
                 ui.add_space(6.0);
-                match self.assets.res_dir() {
-                    Some(p) => ui.label(RichText::new(format!("✔ In use: {}", p.display())).color(Color32::LIGHT_GREEN)),
-                    None => ui.label(RichText::new("✘ Not found — using neutral placeholders").color(theme::LOADED_AMBER)),
+                let mut mode = artwork::effective_mode(self.settings.artwork_mode, self.settings.res_dir.as_deref());
+                let before = mode;
+                ui.radio_value(&mut mode, ArtworkMode::Auto, "Automatic (default: res/ next to the program)");
+                ui.indent("artwork-auto", |ui| {
+                    let here = res::auto_res_dir().map(|p| p.display().to_string()).unwrap_or_else(|| "res/".into());
+                    ui.label(RichText::new(format!("Looks only in: {here}")).small().color(theme::LABEL));
+                });
+                ui.radio_value(&mut mode, ArtworkMode::Custom, "Custom folder (res/ somewhere else)");
+                ui.indent("artwork-custom", |ui| {
+                    ui.add_enabled_ui(mode == ArtworkMode::Custom, |ui| {
+                        ui.horizontal(|ui| {
+                            let mut txt = self.settings.res_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+                            let r = ui.add(
+                                egui::TextEdit::singleline(&mut txt).hint_text("path to a res/ folder").desired_width(320.0),
+                            );
+                            if r.changed() {
+                                self.settings.res_dir = (!txt.trim().is_empty()).then(|| PathBuf::from(txt.trim()));
+                            }
+                            if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                                reload = true;
+                            }
+                            if ui.button("Browse…").clicked()
+                                && let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                                    self.settings.res_dir = Some(dir);
+                                    reload = true;
+                                }
+                            if ui.button("Apply").clicked() {
+                                reload = true;
+                            }
+                        });
+                        ui.label(RichText::new("The folder must contain icons/models/.").small().color(theme::LABEL));
+                    });
+                });
+                ui.radio_value(&mut mode, ArtworkMode::Off, "No Line 6 artwork (neutral placeholders)");
+                if mode != before || self.settings.artwork_mode.is_none() {
+                    self.settings.artwork_mode = Some(mode);
+                }
+                if mode != before {
+                    reload = true;
+                }
+                ui.add_space(6.0);
+                let (level, text) = artwork::status_line(&self.res_status);
+                let (icon, color) = match level {
+                    artwork::Level::Ok => ("✔", Color32::LIGHT_GREEN),
+                    artwork::Level::Info => ("ℹ", theme::LOADED_AMBER),
+                    artwork::Level::Error => ("✘", Color32::LIGHT_RED),
                 };
-                ui.horizontal(|ui| {
-                    let mut txt = self.settings.res_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
-                    if ui.add(egui::TextEdit::singleline(&mut txt).hint_text("auto-detect").desired_width(320.0)).changed() {
-                        self.settings.res_dir = (!txt.trim().is_empty()).then(|| PathBuf::from(txt.trim()));
-                    }
-                    if ui.button("Browse…").clicked()
-                        && let Some(dir) = rfd::FileDialog::new().pick_folder() {
-                            self.settings.res_dir = Some(dir);
-                            reload = true;
-                        }
-                });
-                ui.horizontal(|ui| {
-                    if ui.button("Apply").clicked() {
-                        reload = true;
-                    }
-                    if ui.button("Auto-detect").clicked() {
-                        self.settings.res_dir = None;
-                        reload = true;
-                    }
-                });
-                if let Some(dir) = &self.settings.res_dir
-                    && !res::is_res_dir(dir) {
-                        ui.label(RichText::new("This folder does not contain icons/models/.").color(Color32::LIGHT_RED));
-                    }
-                ui.add_space(4.0);
-                ui.label(RichText::new(format!(
-                    "Auto-detect looks in: ${}; res/ next to the program or the current directory; {}",
-                    res::ENV_VAR,
-                    res::user_res_dir().map(|p| p.display().to_string()).unwrap_or_default()
-                ))
-                .small()
-                .color(theme::LABEL));
+                ui.label(RichText::new(format!("{icon} {text}")).color(color));
             });
             if reload {
                 self.reload_assets(ctx);
@@ -1828,6 +1853,25 @@ mod tests {
         assert_eq!(s.res_dir, Some(PathBuf::from("/home/user/res")));
         assert!(!s.live_sync);
         assert_eq!(s.zoom, zoom::DEFAULT);
+    }
+
+    #[test]
+    fn old_settings_without_artwork_mode_load() {
+        let old = r#"{"res_dir":"/x","live_sync":true,"zoom":1.0}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(s.artwork_mode, None);
+        assert_eq!(artwork::effective_mode(s.artwork_mode, s.res_dir.as_deref()), ArtworkMode::Custom);
+        let s: Settings = serde_json::from_str(r#"{"res_dir":null}"#).unwrap();
+        assert_eq!(artwork::effective_mode(s.artwork_mode, s.res_dir.as_deref()), ArtworkMode::Auto);
+    }
+
+    #[test]
+    fn settings_roundtrip_keeps_artwork_mode_and_path() {
+        // The custom path stays stored even while another mode is active.
+        let s = Settings { artwork_mode: Some(ArtworkMode::Off), res_dir: Some("/x".into()), ..Settings::default() };
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.artwork_mode, Some(ArtworkMode::Off));
+        assert_eq!(back.res_dir, Some(PathBuf::from("/x")));
     }
 
     #[test]
