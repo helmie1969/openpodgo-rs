@@ -274,10 +274,7 @@ pub fn parse_body(body: Value) -> Result<Preset> {
             let enables = mp::get(s, SNAP_ENABLES)
                 .and_then(Value::as_array)
                 .map(|pairs| {
-                    pairs
-                        .iter()
-                        .map(|p| p.as_array().and_then(|a| a.get(1)).is_some_and(mp::truthy))
-                        .collect()
+                    pairs.iter().map(|p| p.as_array().and_then(|a| a.get(1)).is_some_and(mp::truthy)).collect()
                 })
                 .unwrap_or_default();
             snapshots.push(Snapshot {

@@ -31,10 +31,8 @@ pub fn parse_port_list(output: &str, hint: &str) -> Option<String> {
 
 /// ALSA port (e.g. `hw:2,0,0`) of the POD Go, or `None`.
 pub fn find_port(hint: &str) -> Result<Option<String>> {
-    let out = Command::new("amidi")
-        .arg("-l")
-        .output()
-        .map_err(|_| midi_err("'amidi' not found (install alsa-utils)"))?;
+    let out =
+        Command::new("amidi").arg("-l").output().map_err(|_| midi_err("'amidi' not found (install alsa-utils)"))?;
     Ok(parse_port_list(&String::from_utf8_lossy(&out.stdout), hint))
 }
 
@@ -48,7 +46,9 @@ impl MidiOut {
     pub fn new(port: Option<String>) -> Result<Self> {
         let port = match port {
             Some(p) => p,
-            None => find_port(PORT_NAME_HINT)?.ok_or_else(|| midi_err("POD Go MIDI port not found. Is it connected?"))?,
+            None => {
+                find_port(PORT_NAME_HINT)?.ok_or_else(|| midi_err("POD Go MIDI port not found. Is it connected?"))?
+            }
         };
         Ok(Self { port })
     }

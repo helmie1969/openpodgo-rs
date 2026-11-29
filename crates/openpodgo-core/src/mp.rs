@@ -309,8 +309,7 @@ pub fn is_map(v: &Value) -> bool {
 pub fn normalize(v: &Value) -> Value {
     match v {
         Value::Map(m) => {
-            let mut items: Vec<(Value, Value)> =
-                m.iter().map(|(k, x)| (normalize(k), normalize(x))).collect();
+            let mut items: Vec<(Value, Value)> = m.iter().map(|(k, x)| (normalize(k), normalize(x))).collect();
             items.sort_by_cached_key(|a| pack(&a.0, PACK_PLAIN));
             Value::Map(items)
         }

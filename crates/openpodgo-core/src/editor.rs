@@ -51,7 +51,17 @@ pub const FST_BLOCK: i64 = 8;
 
 /// Footswitch LED color palette (order = on-wire index of key 16).
 pub const FS_COLOR_NAMES: [&str; 12] = [
-    "Auto", "White", "Red", "Dark Orange", "Light Orange", "Yellow", "Green", "Turquoise", "Blue", "Violet", "Pink",
+    "Auto",
+    "White",
+    "Red",
+    "Dark Orange",
+    "Light Orange",
+    "Yellow",
+    "Green",
+    "Turquoise",
+    "Blue",
+    "Violet",
+    "Pink",
     "Off",
 ];
 
@@ -340,9 +350,7 @@ impl PresetEditor {
     /// Change a parameter, preserving the on-wire type of the current value.
     pub fn set_param(&mut self, slot: usize, idx: usize, value: Value) -> Result<()> {
         // Validate before checkpointing so a failed call leaves no undo step.
-        let old = self
-            .params_node(slot)?
-            .clone();
+        let old = self.params_node(slot)?.clone();
         let old = mp::get(&old, lh::PARAMS_VALUES)
             .and_then(Value::as_array)
             .and_then(|a| a.get(idx))
@@ -394,7 +402,8 @@ impl PresetEditor {
         let mut order: Vec<usize> = (0..n).collect();
         let x = order.remove(from_slot);
         order.insert(to_slot, x);
-        let old_to_new: HashMap<i64, i64> = order.iter().enumerate().map(|(new, &old)| (old as i64, new as i64)).collect();
+        let old_to_new: HashMap<i64, i64> =
+            order.iter().enumerate().map(|(new, &old)| (old as i64, new as i64)).collect();
 
         if let Some(Value::Array(groups)) = mp::path_mut(&mut self.body, &[lh::BODY_FOOTSWITCH, FS_GROUPS]) {
             for group in groups.iter_mut() {
@@ -478,7 +487,9 @@ impl PresetEditor {
         };
         let values = order[..take]
             .iter()
-            .map(|p| info.defaults.get(p).map(json_to_mp).ok_or_else(|| invalid(format!("{model_name}: no default for {p}"))))
+            .map(|p| {
+                info.defaults.get(p).map(json_to_mp).ok_or_else(|| invalid(format!("{model_name}: no default for {p}")))
+            })
             .collect::<Result<Vec<_>>>()?;
         self.checkpoint(None);
         let entry = self.slot_entry_mut(slot)?;
@@ -654,7 +665,10 @@ impl PresetEditor {
     /// Slots whose bypass hangs off `target`, in order.
     pub fn bypass_blocks_on(&self, target: &str) -> Vec<i64> {
         let Some(gi) = BYPASS_TARGETS.iter().position(|t| *t == target) else { return Vec::new() };
-        self.fs_groups().get(gi).map(|g| g.iter().filter_map(|e| fs_block(e)).map(|b| b - 1).collect()).unwrap_or_default()
+        self.fs_groups()
+            .get(gi)
+            .map(|g| g.iter().filter_map(|e| fs_block(e)).map(|b| b - 1).collect())
+            .unwrap_or_default()
     }
 
     /// Customizable label of the FS assigned to the block.
@@ -670,7 +684,11 @@ impl PresetEditor {
     /// FS palette color index (0=Auto … 11=Off).
     pub fn footswitch_color_index(&self, slot: usize) -> Option<i64> {
         let e = self.fs_entry(slot)?;
-        Some(if mp::get(e, FS_COLOR_CUSTOM).is_some_and(mp::truthy) { int_or(mp::get(e, FS_COLOR_INDEX), 0) } else { 0 })
+        Some(if mp::get(e, FS_COLOR_CUSTOM).is_some_and(mp::truthy) {
+            int_or(mp::get(e, FS_COLOR_INDEX), 0)
+        } else {
+            0
+        })
     }
 
     fn slots_on(&self, target: &str) -> Vec<usize> {
@@ -679,7 +697,8 @@ impl PresetEditor {
 
     /// Label of footswitch `target` ("Multiple" if it differs per block).
     pub fn footswitch_label_for(&self, target: &str) -> Option<String> {
-        let labels: BTreeSet<Option<String>> = self.slots_on(target).iter().map(|s| self.footswitch_label(*s)).collect();
+        let labels: BTreeSet<Option<String>> =
+            self.slots_on(target).iter().map(|s| self.footswitch_label(*s)).collect();
         match labels.len() {
             0 => None,
             1 => labels.into_iter().next().flatten(),
@@ -689,7 +708,8 @@ impl PresetEditor {
 
     /// Color index of footswitch `target` (0=Auto if none/differs).
     pub fn footswitch_color_index_for(&self, target: &str) -> i64 {
-        let idxs: BTreeSet<Option<i64>> = self.slots_on(target).iter().map(|s| self.footswitch_color_index(*s)).collect();
+        let idxs: BTreeSet<Option<i64>> =
+            self.slots_on(target).iter().map(|s| self.footswitch_color_index(*s)).collect();
         if idxs.len() == 1 { idxs.into_iter().next().flatten().unwrap_or(0) } else { 0 }
     }
 
@@ -748,16 +768,18 @@ impl PresetEditor {
 
     /// `{source, num, min, max}` of the parameter's controller.
     pub fn controller_assignment(&self, slot: usize, param_idx: usize) -> Option<ControllerAssignment> {
-        self.controllers_in_order().into_iter().find(|c| c.0 == slot && c.1 == param_idx as i64).and_then(|(_, _, i, j)| {
-            let d = self.ctl_def(i, j)?;
-            let num = int_or(mp::get(d, CTLD_NUM), 0);
-            Some(ControllerAssignment {
-                source: ctrl_source_label(num),
-                num,
-                min: get_or_nil(d, CTLD_MIN),
-                max: get_or_nil(d, CTLD_MAX),
-            })
-        })
+        self.controllers_in_order().into_iter().find(|c| c.0 == slot && c.1 == param_idx as i64).and_then(
+            |(_, _, i, j)| {
+                let d = self.ctl_def(i, j)?;
+                let num = int_or(mp::get(d, CTLD_NUM), 0);
+                Some(ControllerAssignment {
+                    source: ctrl_source_label(num),
+                    num,
+                    min: get_or_nil(d, CTLD_MIN),
+                    max: get_or_nil(d, CTLD_MAX),
+                })
+            },
+        )
     }
 
     /// Display name of the model in the slot (default FS label).
@@ -887,7 +909,12 @@ impl PresetEditor {
     // --- controllers (body[4]) ---
 
     fn ctl_def(&self, i: usize, j: usize) -> Option<&Value> {
-        mp::get(&self.body, lh::BODY_CONTROLLER)?.as_array()?.get(i)?.as_array()?.get(j).and_then(|c| mp::get(c, CTL_DEF))
+        mp::get(&self.body, lh::BODY_CONTROLLER)?
+            .as_array()?
+            .get(i)?
+            .as_array()?
+            .get(j)
+            .and_then(|c| mp::get(c, CTL_DEF))
     }
 
     fn ctl_def_mut(&mut self, i: usize, j: usize) -> Option<&mut Value> {
@@ -945,8 +972,7 @@ impl PresetEditor {
 
     /// Adjust Min/Max of an EXISTING controller.
     pub fn set_controller_min_max(&mut self, slot: usize, param_idx: usize, lo: f64, hi: f64) -> Result<()> {
-        let Some(&(_, _, i, j)) =
-            self.controllers_in_order().iter().find(|c| c.0 == slot && c.1 == param_idx as i64)
+        let Some(&(_, _, i, j)) = self.controllers_in_order().iter().find(|c| c.0 == slot && c.1 == param_idx as i64)
         else {
             return Err(invalid(format!("slot {slot} param {param_idx} has no controller")));
         };
@@ -1069,12 +1095,18 @@ impl PresetEditor {
         for entry in self.full_chain()? {
             let payload = mp::get(entry, lh::ENTRY_PAYLOAD).unwrap_or(&Value::Nil);
             let values = || {
-                mp::path(payload, &[lh::IO_PARAMS, lh::PARAMS_VALUES]).and_then(Value::as_array).cloned().unwrap_or_default()
+                mp::path(payload, &[lh::IO_PARAMS, lh::PARAMS_VALUES])
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default()
             };
             match lh::entry_class(entry) {
                 Some(lh::CLASS_INPUT) => {
                     let mut o = JMap::new();
-                    o.insert("@input".into(), mp::get(payload, lh::IO_INPUT_SETTING).map(mp_to_json).unwrap_or(Json::Null));
+                    o.insert(
+                        "@input".into(),
+                        mp::get(payload, lh::IO_INPUT_SETTING).map(mp_to_json).unwrap_or(Json::Null),
+                    );
                     o.insert("@model".into(), json!(INPUT_MODEL));
                     for (n, v) in INPUT_PARAM_NAMES.iter().zip(values()) {
                         o.insert((*n).into(), mp_to_json(&v));
@@ -1084,7 +1116,10 @@ impl PresetEditor {
                 Some(lh::CLASS_OUTPUT) => {
                     let mut o = JMap::new();
                     o.insert("@model".into(), json!(OUTPUT_MODEL));
-                    o.insert("@output".into(), mp::get(payload, lh::IO_OUTPUT_SETTING).map(mp_to_json).unwrap_or(Json::Null));
+                    o.insert(
+                        "@output".into(),
+                        mp::get(payload, lh::IO_OUTPUT_SETTING).map(mp_to_json).unwrap_or(Json::Null),
+                    );
                     for (n, v) in OUTPUT_PARAM_NAMES.iter().zip(values()) {
                         o.insert((*n).into(), mp_to_json(&v));
                     }
@@ -1118,7 +1153,10 @@ impl PresetEditor {
                 "block in slot {position}: model {model_id} outside the catalog (run tools/harvest_catalog.py)"
             )));
         };
-        let values = mp::path(payload, &[lh::BLK_PARAMS, lh::PARAMS_VALUES]).and_then(Value::as_array).cloned().unwrap_or_default();
+        let values = mp::path(payload, &[lh::BLK_PARAMS, lh::PARAMS_VALUES])
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         if values.len() != md.params.len() {
             return Err(Error::UnknownModel(format!(
                 "{}: {} values vs {} names (catalog outdated for this firmware)",
@@ -1135,7 +1173,9 @@ impl PresetEditor {
         }
         b.insert(
             "@no_snapshot_bypass".into(),
-            mp::path(payload, &[lh::BLK_MODEL, lh::MODEL_NO_SNAPSHOT_BYPASS]).map(mp_to_json).unwrap_or(Json::Bool(false)),
+            mp::path(payload, &[lh::BLK_MODEL, lh::MODEL_NO_SNAPSHOT_BYPASS])
+                .map(mp_to_json)
+                .unwrap_or(Json::Bool(false)),
         );
         b.insert("@position".into(), json!(position));
         b.insert("@type".into(), info.r#type.map(|t| json!(t)).unwrap_or(Json::Null));
@@ -1242,7 +1282,12 @@ impl PresetEditor {
             }
             let mut blocks = JMap::new();
             for j in 0..10 {
-                let v = enables.get(j + 1).and_then(Value::as_array).and_then(|p| p.get(1)).map(mp_to_json).unwrap_or(Json::Null);
+                let v = enables
+                    .get(j + 1)
+                    .and_then(Value::as_array)
+                    .and_then(|p| p.get(1))
+                    .map(mp_to_json)
+                    .unwrap_or(Json::Null);
                 blocks.insert(format!("block{j}"), v);
             }
             out.push((
@@ -1298,7 +1343,11 @@ fn check_color(index: i64) -> Result<()> {
 }
 
 fn empty_params_node() -> Value {
-    map([(lh::PARAMS_TOTAL, Value::from(0)), (lh::PARAMS_SNAPSHOTTABLE, Value::from(0)), (lh::PARAMS_VALUES, Value::Array(vec![]))])
+    map([
+        (lh::PARAMS_TOTAL, Value::from(0)),
+        (lh::PARAMS_SNAPSHOTTABLE, Value::from(0)),
+        (lh::PARAMS_VALUES, Value::Array(vec![])),
+    ])
 }
 
 fn empty_entry() -> Value {
@@ -1585,7 +1634,10 @@ fn pgp_to_snapshots(tone: &JMap<String, Json>) -> Value {
 
         let mut enables = vec![Value::Array(vec![Value::Boolean(false), Value::Boolean(true)])];
         for j in 0..10 {
-            enables.push(Value::Array(vec![Value::Boolean(false), Value::Boolean(jbool(blocks, &format!("block{j}"), true))]));
+            enables.push(Value::Array(vec![
+                Value::Boolean(false),
+                Value::Boolean(jbool(blocks, &format!("block{j}"), true)),
+            ]));
         }
         enables.push(Value::Array(vec![Value::Boolean(false), Value::Boolean(true)]));
 

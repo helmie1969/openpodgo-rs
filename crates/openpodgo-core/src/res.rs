@@ -145,11 +145,7 @@ pub const OUTPUT_ICON: &str = "PG_Category_Output_%2.png";
 
 /// Frame count encoded in a file name (`Foo_%5.png` → 5).
 pub fn frames_in_name(fname: &str) -> u32 {
-    fname
-        .rsplit_once("_%")
-        .and_then(|(_, r)| r.strip_suffix(".png"))
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(1)
+    fname.rsplit_once("_%").and_then(|(_, r)| r.strip_suffix(".png")).and_then(|n| n.parse().ok()).unwrap_or(1)
 }
 
 #[cfg(test)]

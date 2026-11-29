@@ -103,8 +103,12 @@ fn edit_session_matches_python() {
         assert_bytes(&ed.to_blob().unwrap(), &golden(&format!("{name}.edited.bin")), name);
 
         let s = &sum[name];
-        let chain: Vec<Json> =
-            ed.chain().unwrap().iter().map(|b| b.as_ref().map(|b| Json::from(b.model_id)).unwrap_or(Json::Null)).collect();
+        let chain: Vec<Json> = ed
+            .chain()
+            .unwrap()
+            .iter()
+            .map(|b| b.as_ref().map(|b| Json::from(b.model_id)).unwrap_or(Json::Null))
+            .collect();
         assert_eq!(Json::Array(chain), s["chain"], "{name}: chain");
         for (slot, raw) in s["block_index"].as_object().unwrap() {
             let slot: usize = slot.parse().unwrap();
@@ -165,11 +169,7 @@ fn write_packets_match_python() {
     assert_bytes(&pkt, &golden("write_set_param.bin"), "set_param packet");
 
     let blob = fixture("spec02_obj22_blob.bin");
-    let payload = map([
-        (102, Value::from(1002)),
-        (100, Value::from(21)),
-        (101, map([(110, Value::Binary(blob))])),
-    ]);
+    let payload = map([(102, Value::from(1002)), (100, Value::from(21)), (101, map([(110, Value::Binary(blob))]))]);
     let frames = packets::build_vendor_write_chunked(&payload, 5, 0x2100, 0x04);
     let lens: Vec<Json> = frames.iter().map(|f| Json::from(f.len())).collect();
     assert_eq!(Json::Array(lens), summary()["chain_frame_lengths"]);
@@ -180,8 +180,7 @@ fn write_packets_match_python() {
 fn preset_list_and_obj14_match_python() {
     let sum = summary();
     let entries = preset::parse_preset_list(&fixture("user_setlist.bin")).unwrap();
-    let ours: Vec<Json> =
-        entries.iter().map(|e| serde_json::json!([e.index, e.name, e.slot])).collect();
+    let ours: Vec<Json> = entries.iter().map(|e| serde_json::json!([e.index, e.name, e.slot])).collect();
     assert_eq!(Json::Array(ours), sum["user_setlist"]);
 
     let sums = preset::parse_slot_checksums(&fixture("spec02_obj14.bin")).unwrap();
@@ -232,7 +231,10 @@ fn split_container_offsets() {
 fn parse_blob_basspreset() {
     let p = l6helix::parse_blob(&l6helix::extract_blob(&fixture("spec02_a.bin")).unwrap()).unwrap();
     let ids: Vec<Option<i64>> = p.chain.iter().map(|b| b.as_ref().map(|b| b.model_id)).collect();
-    assert_eq!(ids, vec![Some(224), Some(238), Some(366), Some(255), Some(119), Some(3), Some(60), Some(472), Some(371), None]);
+    assert_eq!(
+        ids,
+        vec![Some(224), Some(238), Some(366), Some(255), Some(119), Some(3), Some(60), Some(472), Some(371), None]
+    );
     let en: Vec<bool> = p.chain.iter().flatten().map(|b| b.enabled).collect();
     assert_eq!(en, vec![true, false, false, false, false, true, true, false, false]);
     assert_eq!(p.chain[5].as_ref().unwrap().category, 17);
@@ -267,6 +269,9 @@ fn blobs_equal_normalized() {
 
 #[test]
 fn parse_blob_unknown_class_fails_loudly() {
-    let body = map([(0, map([(21, Value::from(0)), (22, Value::Array(vec![map([(19, Value::from(99)), (20, Value::Nil)])]))]))]);
+    let body = map([(
+        0,
+        map([(21, Value::from(0)), (22, Value::Array(vec![map([(19, Value::from(99)), (20, Value::Nil)])]))]),
+    )]);
     assert!(l6helix::parse_body(body).unwrap_err().to_string().contains("unknown class"));
 }

@@ -26,20 +26,52 @@ const RECALL_RETRIES: usize = 4;
 pub enum Cmd {
     Connect,
     Disconnect,
-    ListPresets { setlist: u8, sync_pedal: bool },
+    ListPresets {
+        setlist: u8,
+        sync_pedal: bool,
+    },
     /// Recall a preset (MIDI CC32+PC, fallback: vendor change_preset) and read it.
-    Recall { setlist: u8, slot: u8 },
+    Recall {
+        setlist: u8,
+        slot: u8,
+    },
     /// Re-read the active preset (objects 23 + 22).
-    ReadActive { keep_selection: bool },
-    SetParam { block: usize, param: usize, value: f64 },
-    SetModel { block: usize, wire_id: i64 },
-    WriteChain { blob: Vec<u8>, block: Option<usize> },
-    Save { setlist: i64, slot: i64, name: String },
+    ReadActive {
+        keep_selection: bool,
+    },
+    SetParam {
+        block: usize,
+        param: usize,
+        value: f64,
+    },
+    SetModel {
+        block: usize,
+        wire_id: i64,
+    },
+    WriteChain {
+        blob: Vec<u8>,
+        block: Option<usize>,
+    },
+    Save {
+        setlist: i64,
+        slot: i64,
+        name: String,
+    },
     /// Import of a .pgp into a slot: dump the blob into the edit buffer
     /// (op 21), save it to the slot, then recall it.
-    Import { blob: Vec<u8>, setlist: i64, slot: i64, name: String },
-    Snapshot { index: u8 },
-    Footswitch { fs: u8, on: bool },
+    Import {
+        blob: Vec<u8>,
+        setlist: i64,
+        slot: i64,
+        name: String,
+    },
+    Snapshot {
+        index: u8,
+    },
+    Footswitch {
+        fs: u8,
+        on: bool,
+    },
     SetLiveSync(bool),
 }
 
@@ -71,9 +103,19 @@ pub enum Msg {
     },
     Failed(String),
     Disconnected,
-    Presets { setlist: u8, presets: Vec<PresetEntry> },
-    Active { state: ActiveState, preset: Box<Preset>, keep_selection: bool },
-    OpDone { op: Op, ok: bool },
+    Presets {
+        setlist: u8,
+        presets: Vec<PresetEntry>,
+    },
+    Active {
+        state: ActiveState,
+        preset: Box<Preset>,
+        keep_selection: bool,
+    },
+    OpDone {
+        op: Op,
+        ok: bool,
+    },
     Event(DeviceEvent),
 }
 
@@ -220,9 +262,10 @@ impl DeviceThread {
             Cmd::Snapshot { index } => self.snapshot(index),
             Cmd::Footswitch { fs, on } => {
                 if let Some(m) = &self.midi
-                    && let Err(e) = m.footswitch(fs, on) {
-                        log::warn!("MIDI FS{fs} failed: {e}");
-                    }
+                    && let Err(e) = m.footswitch(fs, on)
+                {
+                    log::warn!("MIDI FS{fs} failed: {e}");
+                }
                 Ok(())
             }
             Cmd::SetLiveSync(on) => {
@@ -286,9 +329,10 @@ impl DeviceThread {
 
     fn midi_select_setlist(&self, setlist: u8) {
         if let Some(m) = &self.midi
-            && let Err(e) = m.select_setlist(setlist) {
-                log::warn!("could not select setlist over MIDI: {e}");
-            }
+            && let Err(e) = m.select_setlist(setlist)
+        {
+            log::warn!("could not select setlist over MIDI: {e}");
+        }
     }
 
     fn recall(&mut self, setlist: u8, slot: u8) -> R<()> {

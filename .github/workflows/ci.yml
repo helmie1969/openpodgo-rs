@@ -18,9 +18,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y pkg-config libusb-1.0-0-dev
 
       - name: Set up Rust
-        run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
 
       - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --all --check
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings

@@ -1,0 +1,3 @@
+# rustfmt configuration (stable options only). Edition comes from Cargo.toml.
+max_width = 120
+use_small_heuristics = "Max"
