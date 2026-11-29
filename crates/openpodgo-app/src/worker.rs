@@ -15,6 +15,8 @@ use openpodgo_core::midi::MidiOut;
 use openpodgo_core::notifications::parse_notification;
 use openpodgo_core::{ActiveState, DeviceEvent, DeviceInfo, PodGo, Preset, PresetEntry};
 
+use crate::i18n::{tr, trf};
+
 /// Pause between event polls while idle.
 const POLL_INTERVAL: Duration = Duration::from_millis(30);
 /// Wait after a MIDI recall before reading the active state (× retries).
@@ -212,7 +214,7 @@ impl DeviceThread {
                 if sync_pedal {
                     self.midi_select_setlist(setlist);
                 }
-                self.status(format!("Reading presets of setlist {setlist}…"));
+                self.status(trf("status.reading_setlist", &[("setlist", &setlist)]));
                 let presets = self.dev().and_then(|d| d.list_presets(setlist).map_err(|e| e.to_string()));
                 presets.map(|presets| self.send(Msg::Presets { setlist, presets }))
             }
@@ -227,17 +229,17 @@ impl DeviceThread {
                 ok.map(|ok| self.send(Msg::OpDone { op: Op::Model, ok }))
             }
             Cmd::WriteChain { blob, block } => {
-                self.status("Applying change on the pedal…");
+                self.status(tr("status.applying"));
                 let ok = self.dev().and_then(|d| d.write_chain_blob(&blob, block).map_err(|e| e.to_string()));
                 ok.map(|ok| self.send(Msg::OpDone { op: Op::Chain, ok }))
             }
             Cmd::Save { setlist, slot, name } => {
-                self.status("Saving preset on the pedal…");
+                self.status(tr("status.saving"));
                 let ok = self.dev().and_then(|d| d.save_preset(setlist, slot, &name).map_err(|e| e.to_string()));
                 ok.map(|ok| self.send(Msg::OpDone { op: Op::Save, ok }))
             }
             Cmd::Import { blob, setlist, slot, name } => {
-                self.status("Importing preset…");
+                self.status(tr("status.importing"));
                 // NOTE: the Python app only calls save_preset here, which stores
                 // the pedal's *current* edit buffer — the imported content never
                 // reaches the pedal. We first dump the imported blob (op 21).
@@ -280,7 +282,7 @@ impl DeviceThread {
     }
 
     fn connect(&mut self) -> R<()> {
-        self.status("Connecting to the POD Go and reading presets…");
+        self.status(tr("status.connecting_reading"));
         self.dev = None;
         self.midi = match MidiOut::new(None) {
             Ok(m) => Some(m),
@@ -336,7 +338,7 @@ impl DeviceThread {
     }
 
     fn recall(&mut self, setlist: u8, slot: u8) -> R<()> {
-        self.status("Loading preset on the pedal…");
+        self.status(tr("status.loading_preset"));
         let midi = self.midi.clone();
         let dev = self.dev()?;
         match &midi {
@@ -365,7 +367,7 @@ impl DeviceThread {
     }
 
     fn read_active(&mut self, keep_selection: bool) -> R<()> {
-        self.status("Reading the active preset…");
+        self.status(tr("status.reading_active"));
         let dev = self.dev()?;
         let state = dev.active_state().map_err(|e| e.to_string())?;
         let preset = dev.active_preset().map_err(|e| e.to_string())?;

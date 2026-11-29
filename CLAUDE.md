@@ -44,8 +44,9 @@ cargo test --workspace --locked
   (`git clone https://github.com/agarat/openpodgo ../openpodgo`).
 - Do **not** try to run the GUI (`cargo run -p openpodgo-app`); there is no
   display. `cargo build -p openpodgo-app` is the check for the app crate.
-- The app crate has no tests; keep UI logic thin and push testable logic into
-  `openpodgo-core` (editor, protocol) where it can be unit/parity-tested.
+- Keep UI logic thin: push testable logic into `openpodgo-core` (editor,
+  protocol) or into small pure modules of the app crate (`zoom`, `artwork`,
+  `i18n`) with unit tests.
 - Anything touching the device protocol or app ↔ pedal behaviour can only be
   verified by the maintainer with the real pedal. Say so in the summary and
   list it under "Offen" in the status doc as a hardware test item.
@@ -106,7 +107,11 @@ script. Never add POD Go Edit artwork (`res/`) or captures to the repo.
 - `openpodgo-app`: `app.rs` (UI state, panels, dialogs), `worker.rs` (one device
   thread owns USB + MIDI, runs `Cmd`s sequentially, answers with `Msg`s and
   polls the event channel while idle — no locking needed), `assets.rs`
-  (textures from `res/` or embedded placeholders), `theme.rs`.
+  (textures from `res/` or embedded placeholders), `theme.rs`, `i18n.rs`
+  (UI texts from `crates/openpodgo-app/i18n/<lang>.json`). **All user-visible
+  texts go through `tr("key")` / `trf("key", &[("name", &value)])`** with a
+  string-literal key present in every language file (tests enforce keys and
+  placeholders); log output stays English.
   Chain edits (move/bypass/clear/undo/redo) are sent as a debounced full blob
   dump (op 21, `request_chain_write`); the pedal's echo is dropped via
   `suppress_chain_echo`.
