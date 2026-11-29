@@ -1529,14 +1529,12 @@ impl PodGoApp {
                 ui.add_space(6.0);
                 let mut mode = artwork::effective_mode(self.settings.artwork_mode, self.settings.res_dir.as_deref());
                 let before = mode;
-                ui.radio_value(&mut mode, ArtworkMode::Auto, "Automatic (default: res/ folder)");
+                ui.radio_value(&mut mode, ArtworkMode::Auto, "Automatic (default: res/ next to the program)");
                 ui.indent("artwork-auto", |ui| {
-                    ui.label(RichText::new("Searched in this order:").small().color(theme::LABEL));
-                    for (i, loc) in res::auto_search_locations().iter().enumerate() {
-                        ui.label(RichText::new(format!("{}. {loc}", i + 1)).small().color(theme::LABEL));
-                    }
+                    let here = res::auto_res_dir().map(|p| p.display().to_string()).unwrap_or_else(|| "res/".into());
+                    ui.label(RichText::new(format!("Looks only in: {here}")).small().color(theme::LABEL));
                 });
-                ui.radio_value(&mut mode, ArtworkMode::Custom, "Custom folder");
+                ui.radio_value(&mut mode, ArtworkMode::Custom, "Custom folder (res/ somewhere else)");
                 ui.indent("artwork-custom", |ui| {
                     ui.add_enabled_ui(mode == ArtworkMode::Custom, |ui| {
                         ui.horizontal(|ui| {

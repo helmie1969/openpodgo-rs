@@ -5,13 +5,10 @@
 //! Edit installation; this module finds it. The user picks one of three
 //! sources ([`ResChoice`]):
 //!
-//! * **Auto** (default) – search, in this order:
-//!   1. the `OPENPODGO_RES` environment variable,
-//!   2. `res/` next to the executable or in any parent directory of it,
-//!   3. `res/` in the current working directory or its parents (dev checkout),
-//!   4. `$XDG_DATA_HOME/openpodgo/res` (default `~/.local/share/openpodgo/res`).
-//! * **Custom** – exactly the configured folder; an invalid folder does *not*
-//!   fall back to the search.
+//! * **Auto** (default) – `res/` in the same folder as the executable (the
+//!   release layout). No other locations are searched.
+//! * **Custom** – exactly the configured folder, for a `res/` anywhere else;
+//!   an invalid folder does *not* fall back to `Auto`.
 //! * **Off** – no Line 6 artwork at all, even if a `res/` exists.
 //!
 //! A directory qualifies when it contains `icons/models/`.
@@ -19,30 +16,15 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub const ENV_VAR: &str = "OPENPODGO_RES";
-
 /// Does `dir` look like a POD Go Edit `res/` folder?
 pub fn is_res_dir(dir: &Path) -> bool {
     dir.join("icons").join("models").is_dir()
 }
 
-/// `$XDG_DATA_HOME/openpodgo/res` (or `~/.local/share/openpodgo/res`).
-pub fn user_res_dir() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))?;
-    Some(base.join("openpodgo").join("res"))
-}
-
-fn search_upwards(start: &Path) -> Option<PathBuf> {
-    start.ancestors().map(|a| a.join("res")).find(|c| is_res_dir(c))
-}
-
 /// Where the Line 6 artwork should come from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResChoice<'a> {
-    /// Search the default locations (see [`auto_search_locations`]).
+    /// `res/` next to the executable (see [`auto_res_dir`]).
     Auto,
     /// Exactly this folder (`None` or blank = no folder set).
     Custom(Option<&'a Path>),
@@ -53,9 +35,9 @@ pub enum ResChoice<'a> {
 /// Outcome of [`resolve`]; only `Auto` and `Custom` carry a usable folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResStatus {
-    /// Found by the automatic search.
+    /// Found next to the executable.
     Auto(PathBuf),
-    /// Automatic search found nothing.
+    /// No valid `res/` next to the executable.
     NotFound,
     /// The configured custom folder is valid and in use.
     Custom(PathBuf),
@@ -77,7 +59,7 @@ impl ResStatus {
     }
 }
 
-/// Resolve the user's choice. `Custom` and `Off` never run the automatic search.
+/// Resolve the user's choice. `Custom` and `Off` never look next to the executable.
 pub fn resolve(choice: ResChoice<'_>) -> ResStatus {
     match choice {
         ResChoice::Off => ResStatus::Off,
@@ -90,30 +72,24 @@ pub fn resolve(choice: ResChoice<'_>) -> ResStatus {
     }
 }
 
-/// Automatic search over the default locations; `None` = not found.
+/// `res/` next to the running executable, if it is a valid `res/` folder.
 pub fn find_auto() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os(ENV_VAR).map(PathBuf::from).filter(|p| is_res_dir(p)) {
-        return Some(p);
-    }
-    if let Some(p) = std::env::current_exe().ok().and_then(|e| e.parent().and_then(search_upwards)) {
-        return Some(p);
-    }
-    if let Some(p) = std::env::current_dir().ok().and_then(|d| search_upwards(&d)) {
-        return Some(p);
-    }
-    user_res_dir().filter(|p| is_res_dir(p))
+    find_auto_for(&std::env::current_exe().ok()?)
 }
 
-/// Human-readable list of the automatic search locations, in search order.
-pub fn auto_search_locations() -> Vec<String> {
-    vec![
-        format!("${ENV_VAR} (environment variable)"),
-        "res/ next to the program or in one of its parent folders".into(),
-        "res/ in the current directory or one of its parents".into(),
-        user_res_dir()
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|| "$XDG_DATA_HOME/openpodgo/res".into()),
-    ]
+/// `res/` next to `exe`, if valid. Parent folders are not searched.
+pub fn find_auto_for(exe: &Path) -> Option<PathBuf> {
+    res_next_to(exe).filter(|p| is_res_dir(p))
+}
+
+/// The `res/` folder belonging to the executable `exe` (whether or not it exists).
+pub fn res_next_to(exe: &Path) -> Option<PathBuf> {
+    exe.parent().map(|d| d.join("res"))
+}
+
+/// Where `Auto` looks, for display: `<folder of the executable>/res`.
+pub fn auto_res_dir() -> Option<PathBuf> {
+    res_next_to(&std::env::current_exe().ok()?)
 }
 
 /// Parse `images/main/imageinfo.xml`: image name → (rows, columns) of its
@@ -258,10 +234,26 @@ mod tests {
     }
 
     #[test]
-    fn search_locations_listed() {
-        let locs = auto_search_locations();
-        assert_eq!(locs.len(), 4);
-        assert!(locs[0].contains(&format!("${ENV_VAR}")));
+    fn auto_res_dir_is_next_to_executable() {
+        let exe = Path::new("/opt/openpodgo/openpodgo");
+        assert_eq!(res_next_to(exe), Some(PathBuf::from("/opt/openpodgo/res")));
+    }
+
+    #[test]
+    fn auto_finds_res_next_to_executable() {
+        // <base>/openpodgo with <base>/res → found.
+        let base = temp_dir("auto-next");
+        std::fs::create_dir_all(base.join("res").join("icons").join("models")).unwrap();
+        assert_eq!(find_auto_for(&base.join("openpodgo")), Some(base.join("res")));
+    }
+
+    #[test]
+    fn auto_ignores_parent_folders() {
+        // <base>/res exists, but the program is in <base>/bin → not found.
+        let base = temp_dir("auto-parent");
+        std::fs::create_dir_all(base.join("res").join("icons").join("models")).unwrap();
+        std::fs::create_dir_all(base.join("bin")).unwrap();
+        assert_eq!(find_auto_for(&base.join("bin").join("openpodgo")), None);
     }
 
     #[test]

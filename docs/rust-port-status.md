@@ -18,10 +18,10 @@ versionierte `__pycache__/*.pyc` aus dem Index entfernt.
   darf nie committet/gepusht werden (kein `git add -f`).
 - `/res/` war schon in `.gitignore` und war **nie** in der Git-Historie → nichts davon auf GitHub.
 - Quelle der Line-6-Artwork wählbar unter File → Settings → „Line 6 artwork“
-  (Issue #5): **Automatic** (Standard) sucht `$OPENPODGO_RES`
-  → `res/` neben dem Programm / darüber → aktuelles Verzeichnis / darüber
-  → `~/.local/share/openpodgo/res`; **Custom folder** nimmt genau den Ordner
-  (ungültig → Platzhalter + rote Meldung, kein stilles Ausweichen auf Auto);
+  (Issue #5): **Automatic** (Standard) nimmt nur `res/` im selben Ordner wie
+  die ausführbare Datei (Release-Layout; keine Elternordner, kein
+  `$OPENPODGO_RES`, kein `~/.local/share`); **Custom folder** nimmt genau den
+  Ordner (ungültig → Platzhalter + rote Meldung, kein stilles Ausweichen auf Auto);
   **No Line 6 artwork** → eingebettete Platzhalter + Standardschrift.
 
 ## Fertig
@@ -85,7 +85,11 @@ Abweichungen vom Python-Original (bewusst):
   Temp-Ordnern); App-Modul `artwork.rs` (`ArtworkMode`, Migration alter
   Settings: gesetztes `res_dir` → Custom, sonst Auto; `status_line`);
   `Settings.artwork_mode`, eigener Pfad bleibt beim Umschalten gespeichert.
-  Settings-Dialog: drei Optionen, Statuszeile, nummerierte Suchliste.
+  Settings-Dialog: drei Optionen, Statuszeile, bei Automatic der konkrete
+  Pfad `<Programmordner>/res`. Auf Wunsch des Maintainers sucht Automatic
+  nur neben der ausführbaren Datei (Planänderung im Issue).
+  Folge für den Host-Start mit `CARGO_TARGET_DIR=~/.cache/openpodgo-target`:
+  dort liegt kein `res/` → einmal „Custom folder“ auf `<Projekt>/res` setzen.
   **Noch nicht am Bildschirm geprüft.**
 
 ## Erledigt in Sitzung 2
@@ -103,8 +107,8 @@ Abweichungen vom Python-Original (bewusst):
 1. UI-Interaktionen manuell testen (Klicks, Drag&Drop, Modellwahl, Dialoge,
    FS-Fenster) – auf Wayland nicht automatisierbar.
 2. **Artwork-Option am Host prüfen** (Issue #5): „No Line 6 artwork“ → sofort
-   Platzhalter-Icons/-Logo + Standardschrift; „Automatic“ → Status „found
-   automatically“; „Custom folder“ mit gültigem Ordner (Browse… / Enter /
+   Platzhalter-Icons/-Logo + Standardschrift; „Automatic“ → Status „next to
+   the program“ bzw. „No res/ next to the program“; „Custom folder“ mit gültigem Ordner (Browse… / Enter /
    Apply) → „custom folder“; ungültiger/leerer Pfad → rote Meldung +
    Platzhalter; Neustart behält Option und Pfad; alte Settings mit `res_dir`
    starten als „Custom folder“.

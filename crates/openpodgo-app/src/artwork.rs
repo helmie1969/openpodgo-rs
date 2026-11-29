@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 /// Where the Line 6 artwork comes from, as chosen in the settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ArtworkMode {
-    /// Search the default locations (the `res/` folder).
+    /// `res/` next to the executable.
     Auto,
     /// The folder stored in `Settings.res_dir`.
     Custom,
@@ -51,7 +51,7 @@ pub fn status_line(status: &ResStatus) -> (Level, String) {
     match status {
         ResStatus::Auto(p) => (
             Level::Ok,
-            format!("In use: {} (found automatically)", p.display()),
+            format!("In use: {} (next to the program)", p.display()),
         ),
         ResStatus::Custom(p) => (
             Level::Ok,
@@ -59,7 +59,7 @@ pub fn status_line(status: &ResStatus) -> (Level, String) {
         ),
         ResStatus::NotFound => (
             Level::Info,
-            "Not found \u{2013} neutral placeholders".into(),
+            "No res/ next to the program \u{2013} neutral placeholders".into(),
         ),
         ResStatus::Off => (Level::Info, "Off \u{2013} neutral placeholders".into()),
         ResStatus::Invalid(p) => (
@@ -89,7 +89,7 @@ mod tests {
         );
         assert_eq!(
             status_line(&ResStatus::Auto(p.clone())),
-            (Level::Ok, "In use: /x (found automatically)".into())
+            (Level::Ok, "In use: /x (next to the program)".into())
         );
         assert_eq!(
             status_line(&ResStatus::Custom(p.clone())),
