@@ -1,6 +1,6 @@
 //! Main window: librarian, toolbar, signal flow and inspector.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{
@@ -127,7 +127,7 @@ pub struct PodGoApp {
 impl PodGoApp {
     pub fn new(cc: &eframe::CreationContext<'_>, initial_file: Option<PathBuf>) -> Self {
         let settings: Settings = cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)).unwrap_or_default();
-        let res_dir = res::find_res_dir(settings.res_dir.as_deref());
+        let res_dir = res_choice(&settings).dir().map(Path::to_path_buf);
         log::info!("POD Go Edit resources: {}", res_dir.as_ref().map(|p| p.display().to_string()).unwrap_or("not found (placeholders)".into()));
         let assets = Assets::new(res_dir);
         theme::apply(&cc.egui_ctx);
@@ -581,7 +581,7 @@ impl PodGoApp {
     }
 
     fn reload_assets(&mut self, ctx: &egui::Context) {
-        let dir = res::find_res_dir(self.settings.res_dir.as_deref());
+        let dir = res_choice(&self.settings).dir().map(Path::to_path_buf);
         self.assets = Assets::new(dir);
         install_fonts(ctx, &self.assets);
     }
@@ -620,6 +620,14 @@ impl PodGoApp {
             && let Sel::Slot(s) = self.selected {
                 self.toggle_bypass(s);
             }
+    }
+}
+
+/// Resolve the configured artwork source (interim: a set path = custom folder).
+fn res_choice(settings: &Settings) -> res::ResStatus {
+    match settings.res_dir.as_deref() {
+        Some(p) => res::resolve(res::ResChoice::Custom(Some(p))),
+        None => res::resolve(res::ResChoice::Auto),
     }
 }
 
