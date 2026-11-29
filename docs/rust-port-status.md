@@ -105,6 +105,12 @@ Abweichungen vom Python-Original (bewusst):
   Unübersetzt bleiben Modell-/Parameternamen, Kürzel, Kategorie-Reiter,
   Pedal-Begriffe, LED-Farbnamen, Logs und angehängte technische Fehlertexte.
   **Noch nicht am Bildschirm geprüft.**
+- Schärfere Grafik bei hohem Zoom (Issue #13): Logo aus `res/images/main/PODGoLogo.png`
+  (870 × 150) statt `PODGoLogo-small.png` (98 × 21), Fallback small → Platzhalter;
+  alle Texturen mit linearen Mipmaps (`assets::TEXTURE_OPTIONS`), damit 256-px-
+  Modell-Icons bei 56 pt glatt verkleinert werden. Einschränkung: die
+  Kategorie-Icons in `res/` gibt es nur in 64 × 36 – bei hohem Zoom bleiben
+  sie unscharf (keine höhere Auflösung vorhanden). **Noch nicht am Bildschirm geprüft.**
 
 ## Erledigt in Sitzung 2
 
@@ -132,12 +138,13 @@ Abweichungen vom Python-Original (bewusst):
    Deutsch; zurück auf English; „System“ mit `LANG=de_AT.UTF-8` bzw.
    `LANG=en_US.UTF-8`; Neustart behält Wahl; Toolbar bei 960 px Breite nicht
    abgeschnitten; Fenster bleiben beim Sprachwechsel an ihrer Position.
-4. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
+4. **Grafikschärfe am Host prüfen** (Issue #13): Logo mit `res/` bei 100 % und
+   250 % (vorher/nachher), Modell-Icons in Signalkette und Modellauswahl bei
+   100 % ohne zackige Kanten; ohne `res/` weiterhin Platzhalter-Logo.
+5. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
    set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
    Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
    Ergebnisse hier eintragen.
-5. Issue-Vorschlag (noch nicht angelegt): `res/`-Grafiken bei hohem Zoom in
-   höherer Auflösung laden.
 6. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
