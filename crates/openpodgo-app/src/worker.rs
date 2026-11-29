@@ -13,6 +13,7 @@ use std::time::Duration;
 use eframe::egui;
 use openpodgo_core::midi::MidiOut;
 use openpodgo_core::notifications::parse_notification;
+use openpodgo_core::recall::{self, RecallOutcome, RecallPath, RecallPolicy, RecallTarget};
 use openpodgo_core::{ActiveState, DeviceEvent, DeviceInfo, PodGo, Preset, PresetEntry};
 
 use crate::i18n::{tr, trf};
@@ -133,7 +134,10 @@ impl Worker {
         let (msg_tx, msg_rx) = std::sync::mpsc::channel();
         thread::Builder::new()
             .name("podgo-device".into())
-            .spawn(move || DeviceThread { rx: cmd_rx, tx: msg_tx, ctx, dev: None, midi: None, live: true }.run())
+            .spawn(move || {
+                DeviceThread { rx: cmd_rx, tx: msg_tx, ctx, dev: None, midi: None, midi_failed: false, live: true }
+                    .run()
+            })
             .expect("spawn device thread");
         Self { tx: cmd_tx, rx: msg_rx }
     }
@@ -149,7 +153,33 @@ struct DeviceThread {
     ctx: egui::Context,
     dev: Option<PodGo>,
     midi: Option<MidiOut>,
+    /// MIDI did not switch the pedal in this connection: recall via USB first.
+    midi_failed: bool,
     live: bool,
+}
+
+/// [`RecallTarget`] over the open device and the (optional) MIDI port.
+struct RecallVia<'a> {
+    dev: &'a mut PodGo,
+    midi: Option<&'a MidiOut>,
+    midi_send_failed: bool,
+}
+
+impl RecallTarget for RecallVia<'_> {
+    fn send_midi(&mut self, setlist: u8, slot: u8) -> Option<openpodgo_core::Result<()>> {
+        let res = self.midi?.recall(setlist, slot);
+        self.midi_send_failed |= res.is_err();
+        Some(res)
+    }
+    fn send_vendor(&mut self, setlist: u8, slot: u8) -> bool {
+        self.dev.change_preset(i64::from(setlist), i64::from(slot))
+    }
+    fn active_slot(&mut self) -> openpodgo_core::Result<i64> {
+        self.dev.active_state().map(|s| s.slot)
+    }
+    fn settle(&mut self) {
+        thread::sleep(RECALL_SETTLE);
+    }
 }
 
 type R<T> = Result<T, String>;
@@ -284,6 +314,7 @@ impl DeviceThread {
     fn connect(&mut self) -> R<()> {
         self.status(tr("status.connecting_reading"));
         self.dev = None;
+        self.midi_failed = false;
         self.midi = match MidiOut::new(None) {
             Ok(m) => Some(m),
             Err(e) => {
@@ -337,31 +368,27 @@ impl DeviceThread {
         }
     }
 
+    /// Recall a preset, verify the pedal switched (MIDI, then USB as fallback,
+    /// see [`recall::recall`]) and show whatever the pedal has active afterwards.
     fn recall(&mut self, setlist: u8, slot: u8) -> R<()> {
         self.status(tr("status.loading_preset"));
-        let midi = self.midi.clone();
+        let policy = RecallPolicy { prefer_usb: self.midi_failed, retries: RECALL_RETRIES };
+        let had_midi = self.midi.is_some();
+        let dev = self.dev.as_mut().ok_or_else(|| "not connected".to_string())?;
+        let mut via = RecallVia { dev, midi: self.midi.as_ref(), midi_send_failed: false };
+        let outcome = recall::recall(&mut via, setlist, slot, &policy).map_err(|e| e.to_string())?;
+        let midi_send_failed = via.midi_send_failed;
+        if midi_send_failed {
+            // The ALSA card may have been re-created (e.g. new card index).
+            self.midi = MidiOut::new(None).ok();
+            log::info!("MIDI port re-detected: {:?}", self.midi.as_ref().map(|m| &m.port));
+        }
+        if had_midi {
+            self.midi_failed = outcome != RecallOutcome::Changed(RecallPath::Midi);
+        }
         let dev = self.dev()?;
-        match &midi {
-            Some(m) => m.recall(setlist, slot).map_err(|e| e.to_string())?,
-            None => {
-                // No MIDI port: use the vendor preset-change op instead.
-                if !dev.change_preset(setlist as i64, slot as i64) {
-                    return Err("could not change the preset (no MIDI port, vendor op failed)".into());
-                }
-            }
-        }
-        let mut state = None;
-        for _ in 0..RECALL_RETRIES {
-            thread::sleep(RECALL_SETTLE);
-            let s = dev.active_state().map_err(|e| e.to_string())?;
-            let done = s.slot == slot as i64;
-            state = Some(s);
-            if done {
-                break;
-            }
-        }
+        let state = dev.active_state().map_err(|e| e.to_string())?;
         let preset = dev.active_preset().map_err(|e| e.to_string())?;
-        let state = state.expect("at least one read");
         self.send(Msg::Active { state, preset: Box::new(preset), keep_selection: false });
         Ok(())
     }
