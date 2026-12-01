@@ -128,7 +128,7 @@ Abweichungen vom Python-Original (bewusst):
 - Hardware-Test (Checkliste #4) beim Maintainer: Stufe 1 und 2 bestanden
   (Preset-Wechsel #15 mit und ohne MIDI ok), Stufe 3: 8, 9a, 9c ok;
   9b rot → Issue #17 (Verbindungsabbruch in der Snapshot-Ansicht des Pedals),
-  10 rot → Issue #18.
+  10 rot → Issue #18 (behoben, Nachtest grün).
 - Live-Sync wieder einschalten (Issue #18): Ursache – beim Ausschalten pollt
   der Worker nicht mehr, beim Einschalten wurde der Event-Channel aber nicht
   neu geöffnet (Cursor/Sequenz veraltet, Pedal liefert nichts mehr; nur
@@ -139,7 +139,7 @@ Abweichungen vom Python-Original (bewusst):
   Änderungen (`resume_action` → Statuszeile „… nicht übernommen“).
   Fehlschlag → „Live-Sync nicht verfügbar: …“. Poll-Fehler stehen jetzt als
   WARN im Log (einmal pro Fehlerserie) – hilft auch bei #17.
-  **Nicht an der Hardware geprüft.**
+  **Am Pedal geprüft (2026-12-01): Test 10 grün.**
 
 ## Erledigt in Sitzung 2
 
@@ -176,19 +176,13 @@ Abweichungen vom Python-Original (bewusst):
    für die Protokollanalyse. Folge-Issues vorschlagen: (a) warum MIDI-PC am
    Pedal nicht wirkt, (b) warum die ALSA-MIDI-Karte während der Sitzung
    verschwindet (USB-Reset beim Öffnen durch `set_active_configuration`?).
-6. **Live-Sync aus/an am Pedal prüfen** (Issue #18, Test 10 aus #4):
-   aus → App folgt nicht, bleibt aber verbunden (Librarian/Abruf gehen);
-   am Pedal etwas ändern; an → Statuszeile „Live-Sync aktiv“, App zeigt den
-   Pedal-Stand und folgt wieder. Mit ungespeicherten Änderungen in der App:
-   Hinweis „… nicht übernommen“, Änderungen bleiben. Im Log
-   `grep -E "Event channel re-opened|event poll failed" ~/openpodgo-test.log`.
-7. **Snapshot-Ansicht am Pedal** (Issue #17, Test 9b): offen, Log auswerten;
+6. **Snapshot-Ansicht am Pedal** (Issue #17, Test 9b): offen, Log auswerten;
    `reopen_events()` ist für eine automatische Wiederherstellung vorbereitet.
-8. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
+7. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
    set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
    Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
    Ergebnisse hier eintragen.
-9. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
+8. Noch nicht portiert: `pgb.py`/`l6res.py`/`harvest.py` und `tools/`
    (bleiben vorerst Python).
 
 ## Befehle
