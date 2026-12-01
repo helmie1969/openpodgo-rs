@@ -140,6 +140,21 @@ Abweichungen vom Python-Original (bewusst):
   Fehlschlag → „Live-Sync nicht verfügbar: …“. Poll-Fehler stehen jetzt als
   WARN im Log (einmal pro Fehlerserie) – hilft auch bei #17.
   **Am Pedal geprüft (2026-12-01): Test 10 grün.**
+- Snapshot-Ansicht verliert Live-Sync (Issue #17): Befund aus dem Log – das
+  Pedal meldet `Snapshot` doppelt, die App las zweimal sofort neu; dabei
+  verwarf `request()` Pakete vom Event-Kanal (`discarded packet from channel
+  [f0, 03, 02, 10]`) und `drain()` Restpakete, danach kam kein Event mehr.
+  Vermutung: das beschäftigte Pedal beantwortet das letzte Poll/ACK später
+  als die 200 ms von `poll()`; ist diese späte Antwort ein Event-Datenpaket
+  (cmd `0x04`), wird es nie bestätigt und das Pedal wartet für immer.
+  Fix: `usb_transport::EventDemux` (umhüllt den Transport in `PodGo`) legt
+  Event-Datenpakete aus `request()`/`drain()` beiseite statt sie zu verwerfen;
+  `EventSession::poll` liefert sie beim nächsten Poll zuerst, rückt den Cursor
+  weiter und bestätigt sie mit einem ACK. Neu-Öffnen des Kanals verwirft
+  beiseitegelegte Pakete. Die App liest nach `Snapshot`/`PresetLoaded` nur
+  noch einmal, 500 ms nach dem letzten Event (`Debounce`). Debug-Log nennt
+  jetzt das cmd-Byte verworfener Pakete (`discarded … cmd …`, `drain: …`,
+  `kept event frame for the next poll`). **Nicht an der Hardware geprüft.**
 
 ## Erledigt in Sitzung 2
 
@@ -176,8 +191,15 @@ Abweichungen vom Python-Original (bewusst):
    für die Protokollanalyse. Folge-Issues vorschlagen: (a) warum MIDI-PC am
    Pedal nicht wirkt, (b) warum die ALSA-MIDI-Karte während der Sitzung
    verschwindet (USB-Reset beim Öffnen durch `set_active_configuration`?).
-6. **Snapshot-Ansicht am Pedal** (Issue #17, Test 9b): offen, Log auswerten;
-   `reopen_events()` ist für eine automatische Wiederherstellung vorbereitet.
+6. **Snapshot-Ansicht am Pedal prüfen** (Issue #17, Test 9b): in der
+   Snapshot-Ansicht 10× Snapshot wechseln → App folgt jedes Mal, danach
+   Regler drehen → App folgt. Im Log
+   `grep -nE "kept event frame|discarded packet|drain: packet" ~/openpodgo-test.log`
+   zeigt, ob tatsächlich Event-Datenpakete (cmd 04) aufbewahrt wurden. Bleibt
+   der Test rot: Folge-Issue „Sicherheitsnetz – Event-Kanal bei stummem Pedal
+   automatisch neu öffnen“ (`reopen_events()` aus #18 ist vorbereitet).
+   Vorschlag für openpodgo (Python): gleiches Muster in `EventSession.poll`
+   und `Transport.request` – dort gehen Event-Pakete ebenso verloren.
 7. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
    set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
    Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
