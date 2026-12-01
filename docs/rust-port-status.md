@@ -127,7 +127,8 @@ Abweichungen vom Python-Original (bewusst):
 
 - Hardware-Test (Checkliste #4) beim Maintainer: Stufe 1 und 2 bestanden
   (Preset-Wechsel #15 mit und ohne MIDI ok), Stufe 3: 8, 9a, 9c ok;
-  9b rot → Issue #17 (Verbindungsabbruch in der Snapshot-Ansicht des Pedals),
+  9b rot → Issue #17 (Verbindungsabbruch in der Snapshot-Ansicht des Pedals;
+  behoben, Nachtest grün),
   10 rot → Issue #18 (behoben, Nachtest grün).
 - Live-Sync wieder einschalten (Issue #18): Ursache – beim Ausschalten pollt
   der Worker nicht mehr, beim Einschalten wurde der Event-Channel aber nicht
@@ -154,7 +155,10 @@ Abweichungen vom Python-Original (bewusst):
   beiseitegelegte Pakete. Die App liest nach `Snapshot`/`PresetLoaded` nur
   noch einmal, 500 ms nach dem letzten Event (`Debounce`). Debug-Log nennt
   jetzt das cmd-Byte verworfener Pakete (`discarded … cmd …`, `drain: …`,
-  `kept event frame for the next poll`). **Nicht an der Hardware geprüft.**
+  `kept event frame for the next poll`). **Am Pedal geprüft (2026-12-01):
+  Test 9b grün.** Der Log bestätigt die Ursache: während `ReadActive` verwarf
+  `request()` mehrfach Event-Pakete mit `cmd 04`; die zugehörigen
+  `Snapshot`/`BypassState`-Events kamen danach trotzdem an, der Sync lief weiter.
 
 ## Erledigt in Sitzung 2
 
@@ -191,15 +195,9 @@ Abweichungen vom Python-Original (bewusst):
    für die Protokollanalyse. Folge-Issues vorschlagen: (a) warum MIDI-PC am
    Pedal nicht wirkt, (b) warum die ALSA-MIDI-Karte während der Sitzung
    verschwindet (USB-Reset beim Öffnen durch `set_active_configuration`?).
-6. **Snapshot-Ansicht am Pedal prüfen** (Issue #17, Test 9b): in der
-   Snapshot-Ansicht 10× Snapshot wechseln → App folgt jedes Mal, danach
-   Regler drehen → App folgt. Im Log
-   `grep -nE "kept event frame|discarded packet|drain: packet" ~/openpodgo-test.log`
-   zeigt, ob tatsächlich Event-Datenpakete (cmd 04) aufbewahrt wurden. Bleibt
-   der Test rot: Folge-Issue „Sicherheitsnetz – Event-Kanal bei stummem Pedal
-   automatisch neu öffnen“ (`reopen_events()` aus #18 ist vorbereitet).
-   Vorschlag für openpodgo (Python): gleiches Muster in `EventSession.poll`
-   und `Transport.request` – dort gehen Event-Pakete ebenso verloren.
+6. **Vorschlag für openpodgo (Python):** dort gehen Event-Pakete im selben
+   Muster verloren (`Transport.request` verwirft sie, `EventSession.poll`
+   bestätigt sie nie) – Issue im Upstream-Repo anregen (Befund aus #17).
 7. **Hardware-Test mit Pedal nach Checkliste Issue #4** (Verbinden, Presets,
    set_param, Modelltausch, Verschieben, Speichern, Live-Sync, Import,
    Controller Min/Max, **Undo/Redo-Sync**). Fehler → je ein eigenes Issue,
