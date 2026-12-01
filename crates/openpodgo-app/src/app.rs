@@ -42,6 +42,35 @@ enum ResumeAction {
     KeepEdits,
 }
 
+/// Fires once, [`REREAD_DELAY`] after the last trigger.
+#[derive(Clone, Copy, Debug, Default)]
+struct Debounce {
+    due: Option<Instant>,
+}
+
+impl Debounce {
+    fn trigger(&mut self, now: Instant) {
+        self.due = Some(now + REREAD_DELAY);
+    }
+
+    /// True exactly once when the delay has passed.
+    fn fire(&mut self, now: Instant) -> bool {
+        if self.due.is_some_and(|d| now >= d) {
+            self.due = None;
+            return true;
+        }
+        false
+    }
+
+    fn due(&self) -> Option<Instant> {
+        self.due
+    }
+
+    fn cancel(&mut self) {
+        self.due = None;
+    }
+}
+
 fn resume_action(modified: bool, has_editor: bool) -> ResumeAction {
     if modified && has_editor { ResumeAction::KeepEdits } else { ResumeAction::Reread }
 }
@@ -130,6 +159,9 @@ pub struct PodGoApp {
     chain_write_due: Option<Instant>,
     reread_due: Option<Instant>,
     reread_to_slot: Option<usize>,
+    /// Re-read after snapshot/preset events from the pedal; it often sends them
+    /// in pairs, and each read can swallow event frames (#17).
+    reread_active: Debounce,
 
     confirm: Option<Pending>,
     show_settings: bool,
@@ -187,6 +219,7 @@ impl PodGoApp {
             chain_write_due: None,
             reread_due: None,
             reread_to_slot: None,
+            reread_active: Debounce::default(),
             confirm: None,
             show_settings: false,
             zoom_edit: None,
@@ -373,7 +406,7 @@ impl PodGoApp {
                 }
             }
             DeviceEvent::Snapshot { .. } | DeviceEvent::PresetLoaded { .. } => {
-                self.worker.send(Cmd::ReadActive { keep_selection: false });
+                self.reread_active.trigger(Instant::now());
             }
             DeviceEvent::ChainChanged { to_slot, .. } => {
                 if self.suppress_chain_echo > 0 {
@@ -419,6 +452,11 @@ impl PodGoApp {
             } else {
                 ctx.request_repaint_after(due - now);
             }
+        }
+        if self.reread_active.fire(now) {
+            self.worker.send(Cmd::ReadActive { keep_selection: false });
+        } else if let Some(due) = self.reread_active.due() {
+            ctx.request_repaint_after(due - now);
         }
     }
 
@@ -561,6 +599,7 @@ impl PodGoApp {
         }
         self.reread_due = None;
         self.reread_to_slot = None;
+        self.reread_active.cancel();
         self.worker.send(Cmd::Recall { setlist: self.setlist as u8, slot: slot as u8 });
     }
 
@@ -2079,6 +2118,23 @@ fn fmt_g4(x: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snapshot_rereads_are_debounced() {
+        let t0 = Instant::now();
+        let ms = Duration::from_millis;
+        let mut d = Debounce::default();
+        assert!(!d.fire(t0), "nothing triggered");
+        // Two snapshot events (the pedal sends them in pairs) and a third one later.
+        d.trigger(t0);
+        d.trigger(t0 + ms(10));
+        d.trigger(t0 + ms(300));
+        assert!(!d.fire(t0 + ms(600)), "500 ms after the last event, not the first");
+        assert_eq!(d.due(), Some(t0 + ms(300) + REREAD_DELAY));
+        assert!(d.fire(t0 + ms(800)), "fires once ...");
+        assert!(!d.fire(t0 + ms(900)), "... and only once");
+        assert_eq!(d.due(), None);
+    }
 
     #[test]
     fn resume_rereads_without_edits() {

@@ -11,7 +11,7 @@ use crate::mp::{self, Value, map};
 use crate::packets;
 use crate::preset::{self, ActiveState, PresetEntry};
 use crate::session::{EventSession, Session, WriteSession};
-use crate::usb_transport::{DeviceInfo, OP_TIMEOUT_MS, Transport, UsbTransport};
+use crate::usb_transport::{DeviceInfo, EventDemux, OP_TIMEOUT_MS, Transport, UsbTransport};
 
 /// Is the object-14 checksum formula confirmed live? While `false`,
 /// [`PodGo::active_preset_is_edited`] never risks a false positive.
@@ -42,7 +42,8 @@ pub fn blob_crc_for_obj14(active_blob: &[u8]) -> u32 {
 
 /// Connected POD Go with an open application session.
 pub struct PodGo<T: Transport = UsbTransport> {
-    t: T,
+    /// Keeps event frames that other requests read off the shared IN endpoint (#17).
+    t: EventDemux<T>,
     info: Option<DeviceInfo>,
     session: Session,
     write: Option<WriteSession>,
@@ -64,7 +65,14 @@ impl PodGo<UsbTransport> {
 impl<T: Transport> PodGo<T> {
     /// Wrap an already-open transport and run the read-channel handshake.
     pub fn with_transport(t: T, info: Option<DeviceInfo>) -> Result<Self> {
-        let mut dev = Self { t, info, session: Session::new(), write: None, events: None, read_since_write: false };
+        let mut dev = Self {
+            t: EventDemux::new(t),
+            info,
+            session: Session::new(),
+            write: None,
+            events: None,
+            read_since_write: false,
+        };
         dev.session.handshake(&mut dev.t)?;
         Ok(dev)
     }
@@ -79,7 +87,7 @@ impl<T: Transport> PodGo<T> {
 
     /// Access to the raw transport (tools, tests).
     pub fn transport_mut(&mut self) -> &mut T {
-        &mut self.t
+        self.t.inner_mut()
     }
 
     fn require_session(&self) -> Result<()> {
@@ -139,6 +147,7 @@ impl<T: Transport> PodGo<T> {
         self.require_session()?;
         let mut ev = EventSession::new();
         ev.handshake(&mut self.t)?;
+        self.t.clear_kept(); // frames of the old channel must not be ACKed
         self.events = Some(ev);
         Ok(())
     }
@@ -150,7 +159,10 @@ impl<T: Transport> PodGo<T> {
     /// Poll the event channel once; returns raw frames of pending events.
     pub fn poll_event(&mut self) -> Result<Vec<Vec<u8>>> {
         match self.events.as_mut() {
-            Some(ev) => ev.poll(&mut self.t),
+            Some(ev) => {
+                let kept = self.t.take_kept();
+                ev.poll(&mut self.t, kept)
+            }
             None => Ok(Vec::new()),
         }
     }
