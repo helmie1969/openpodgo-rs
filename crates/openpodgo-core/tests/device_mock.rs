@@ -248,6 +248,42 @@ fn event_poll_returns_frames_and_acks_with_advanced_cursor() {
 }
 
 #[test]
+fn event_channel_can_be_reopened() {
+    let (mut dev, pedal) = connect();
+    dev.open_event_channel().unwrap();
+
+    // Consume one event so cursor and sequence move away from their rest values.
+    pedal.0.lock().unwrap().pending_events.push_back(event_frame(&map([
+        (105, Value::from(30)),
+        (106, map([(106, map([(98, Value::from(2)), (26, Value::from(1)), (119, Value::F32(0.5))]))])),
+    ])));
+    assert_eq!(dev.poll_event().unwrap().len(), 1);
+
+    // Re-opening (live sync switched back on) runs the 3-packet handshake again ...
+    clear(&pedal);
+    dev.open_event_channel().unwrap();
+    assert!(dev.event_channel_open());
+    let w = written(&pedal);
+    assert_eq!(w.len(), 3, "event handshake");
+    for (got, want) in w.iter().zip([packets::EVENT_HANDSHAKE, packets::EVENT_OPEN, packets::EVENT_CHUNK]) {
+        assert_eq!(got.as_slice(), want);
+    }
+
+    // ... and polling starts over at the rest cursor with the post-handshake sequence.
+    pedal.0.lock().unwrap().pending_events.push_back(event_frame(&map([
+        (105, Value::from(30)),
+        (106, map([(106, map([(98, Value::from(2)), (26, Value::from(1)), (119, Value::F32(0.25))]))])),
+    ])));
+    clear(&pedal);
+    let frames = dev.poll_event().unwrap();
+    assert_eq!(frames.len(), 1, "events arrive again after re-opening");
+    let w = written(&pedal);
+    assert_eq!(w[0][11], 0x10, "poll");
+    assert_eq!(cursor_of(&w[0]), packets::EVENT_REST_CURSOR);
+    assert_eq!(w[0][9], 0x04, "sequence restarts after the handshake");
+}
+
+#[test]
 fn change_preset_uses_the_read_channel() {
     let (mut dev, pedal) = connect();
     clear(&pedal);

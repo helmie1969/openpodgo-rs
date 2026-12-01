@@ -120,6 +120,12 @@ pub enum Msg {
         ok: bool,
     },
     Event(DeviceEvent),
+    /// Live sync was switched on while connected: the event channel was
+    /// re-opened (`active`) or could not be (`error`).
+    LiveSync {
+        active: bool,
+        error: Option<String>,
+    },
 }
 
 /// Handle held by the UI.
@@ -134,10 +140,7 @@ impl Worker {
         let (msg_tx, msg_rx) = std::sync::mpsc::channel();
         thread::Builder::new()
             .name("podgo-device".into())
-            .spawn(move || {
-                DeviceThread { rx: cmd_rx, tx: msg_tx, ctx, dev: None, midi: None, midi_failed: false, live: true }
-                    .run()
-            })
+            .spawn(move || DeviceThread::new(cmd_rx, msg_tx, ctx).run())
             .expect("spawn device thread");
         Self { tx: cmd_tx, rx: msg_rx }
     }
@@ -156,6 +159,8 @@ struct DeviceThread {
     /// MIDI did not switch the pedal in this connection: recall via USB first.
     midi_failed: bool,
     live: bool,
+    /// The last event poll failed (log the first failure of a series only).
+    poll_failing: bool,
 }
 
 /// [`RecallTarget`] over the open device and the (optional) MIDI port.
@@ -185,6 +190,10 @@ impl RecallTarget for RecallVia<'_> {
 type R<T> = Result<T, String>;
 
 impl DeviceThread {
+    fn new(rx: Receiver<Cmd>, tx: Sender<Msg>, ctx: egui::Context) -> Self {
+        Self { rx, tx, ctx, dev: None, midi: None, midi_failed: false, live: true, poll_failing: false }
+    }
+
     fn send(&self, m: Msg) {
         let _ = self.tx.send(m);
         self.ctx.request_repaint();
@@ -216,6 +225,7 @@ impl DeviceThread {
         let Some(dev) = self.dev.as_mut().filter(|d| d.event_channel_open()) else { return };
         match dev.poll_event() {
             Ok(frames) => {
+                self.poll_failing = false;
                 for f in frames {
                     if let Some(ev) = parse_notification(&f) {
                         log::info!("Pedal event: {ev:?}");
@@ -223,8 +233,23 @@ impl DeviceThread {
                     }
                 }
             }
-            Err(e) => log::debug!("event poll failed: {e}"),
+            Err(e) => {
+                if !self.poll_failing {
+                    log::warn!("event poll failed: {e}");
+                }
+                self.poll_failing = true;
+            }
         }
+    }
+
+    /// Re-open the event channel (fresh handshake, cursor and sequence at
+    /// rest). A no-op while disconnected; `connect()` opens it anyway.
+    fn reopen_events(&mut self) -> R<()> {
+        let Some(dev) = self.dev.as_mut() else { return Ok(()) };
+        dev.open_event_channel().map_err(|e| e.to_string())?;
+        self.poll_failing = false;
+        log::info!("Event channel re-opened (live sync on)");
+        Ok(())
     }
 
     fn dev(&mut self) -> R<&mut PodGo> {
@@ -302,6 +327,17 @@ impl DeviceThread {
             }
             Cmd::SetLiveSync(on) => {
                 self.live = on;
+                // Without polling the pedal drops (or desyncs) the event
+                // channel, so switching live sync back on starts it afresh.
+                if on && self.dev.is_some() {
+                    match self.reopen_events() {
+                        Ok(()) => self.send(Msg::LiveSync { active: true, error: None }),
+                        Err(e) => {
+                            log::warn!("Could not re-open the event channel: {e}");
+                            self.send(Msg::LiveSync { active: false, error: Some(e) });
+                        }
+                    }
+                }
                 Ok(())
             }
         };
@@ -315,6 +351,7 @@ impl DeviceThread {
         self.status(tr("status.connecting_reading"));
         self.dev = None;
         self.midi_failed = false;
+        self.poll_failing = false;
         self.midi = match MidiOut::new(None) {
             Ok(m) => Some(m),
             Err(e) => {
@@ -415,5 +452,33 @@ impl DeviceThread {
         let ok = self.dev()?.set_snapshot(index as i64).map_err(|e| e.to_string())?;
         self.send(Msg::OpDone { op: Op::Snapshot, ok });
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn thread_without_device() -> (DeviceThread, Receiver<Msg>) {
+        let (_cmd_tx, cmd_rx) = std::sync::mpsc::channel();
+        let (msg_tx, msg_rx) = std::sync::mpsc::channel();
+        let t = DeviceThread::new(cmd_rx, msg_tx, egui::Context::default());
+        (t, msg_rx)
+    }
+
+    #[test]
+    fn reopen_events_without_device_is_a_no_op() {
+        let (mut t, _rx) = thread_without_device();
+        assert_eq!(t.reopen_events(), Ok(()));
+    }
+
+    #[test]
+    fn live_sync_toggle_while_disconnected_sends_nothing() {
+        let (mut t, rx) = thread_without_device();
+        t.handle(Cmd::SetLiveSync(false));
+        assert!(!t.live);
+        t.handle(Cmd::SetLiveSync(true));
+        assert!(t.live);
+        assert!(rx.try_iter().next().is_none(), "no status, no error, no USB access");
     }
 }
