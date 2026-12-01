@@ -14,7 +14,7 @@ use std::time::Duration;
 use crate::error::{Error, Result};
 use crate::mp::Value;
 use crate::packets;
-use crate::usb_transport::{DRAIN_TIMEOUT_MS, OP_TIMEOUT_MS, Transport, TransportError};
+use crate::usb_transport::{DRAIN_TIMEOUT_MS, OP_TIMEOUT_MS, Transport, TransportError, is_event_data};
 
 pub const MAX_INIT_ATTEMPTS: u32 = 5;
 pub const BACKOFF_BASE_MS: u64 = 300;
@@ -284,16 +284,31 @@ impl EventSession {
 
     /// Poll the event channel and drain the burst of pending events.
     /// Returns the raw data frames (empty if only a keepalive was received).
-    pub fn poll(&mut self, t: &mut dyn Transport) -> Result<Vec<Vec<u8>>> {
+    ///
+    /// `kept` are event frames that other requests read off the shared IN
+    /// endpoint since the last poll (see [`EventDemux`](crate::usb_transport::EventDemux)).
+    /// They come first: the cursor advances over all of them and one ACK
+    /// confirms them, which also asks the pedal for the next event. Without
+    /// kept frames a cmd=0x10 keepalive starts the poll as before.
+    pub fn poll(&mut self, t: &mut dyn Transport, kept: Vec<Vec<u8>>) -> Result<Vec<Vec<u8>>> {
         if !self.open {
             return Ok(Vec::new());
         }
-        let poll = packets::build_event_poll(self.advance_seq(), self.cursor);
-        t.write(&poll, OP_TIMEOUT_MS)?;
         let mut frames = Vec::new();
+        if kept.is_empty() {
+            let poll = packets::build_event_poll(self.advance_seq(), self.cursor);
+            t.write(&poll, OP_TIMEOUT_MS)?;
+        } else {
+            for f in kept {
+                self.cursor = self.cursor.wrapping_add(packets::event_cursor_advance(&f));
+                frames.push(f);
+            }
+            let ack = packets::build_event_ack(self.advance_seq(), self.cursor);
+            t.write(&ack, OP_TIMEOUT_MS)?;
+        }
         while let Ok(resp) = t.read(Self::POLL_TIMEOUT_MS) {
             // Only data frames from the event channel (src=0x03F0, cmd=0x04).
-            if resp.len() < 12 || resp[4..6] != [0xF0, 0x03] || resp[11] != 0x04 {
+            if !is_event_data(&resp) {
                 break;
             }
             self.cursor = self.cursor.wrapping_add(packets::event_cursor_advance(&resp));

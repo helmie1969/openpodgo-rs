@@ -283,6 +283,81 @@ fn event_channel_can_be_reopened() {
     assert_eq!(w[0][9], 0x04, "sequence restarts after the handshake");
 }
 
+fn param_event(v: f32) -> Vec<u8> {
+    event_frame(&map([
+        (105, Value::from(30)),
+        (106, map([(106, map([(98, Value::from(2)), (26, Value::from(1)), (119, Value::F32(v))]))])),
+    ]))
+}
+
+/// An event frame arrives on the IN endpoint before the answer of the next
+/// read-channel request (the late answer to the last poll/ACK, #17).
+fn arrives_before_next_answer(pedal: &FakePedal, frame: Vec<u8>) {
+    pedal.0.lock().unwrap().queue.push_back(frame);
+}
+
+#[test]
+fn event_frame_during_read_is_delivered_by_next_poll() {
+    let (mut dev, pedal) = connect();
+    dev.open_event_channel().unwrap();
+
+    let frame = param_event(0.75);
+    arrives_before_next_answer(&pedal, frame.clone());
+    assert!(dev.change_preset(1, 7), "the read request still gets its own answer");
+
+    clear(&pedal);
+    let frames = dev.poll_event().unwrap();
+    assert_eq!(frames, vec![frame.clone()], "the kept frame is delivered, not lost");
+    let w = written(&pedal);
+    assert_eq!(w[0][11], 0x08, "kept frame is ACKed right away (no extra keepalive)");
+    assert_eq!(cursor_of(&w[0]), packets::EVENT_REST_CURSOR + packets::event_cursor_advance(&frame));
+    assert_eq!(w.len(), 1);
+
+    // The channel keeps working afterwards.
+    pedal.0.lock().unwrap().pending_events.push_back(param_event(0.5));
+    assert_eq!(dev.poll_event().unwrap().len(), 1);
+}
+
+#[test]
+fn kept_event_frames_keep_order_and_cursor() {
+    let (mut dev, pedal) = connect();
+    dev.open_event_channel().unwrap();
+
+    let (a, b) = (param_event(0.25), param_event(0.5));
+    arrives_before_next_answer(&pedal, a.clone());
+    arrives_before_next_answer(&pedal, b.clone());
+    assert!(dev.change_preset(1, 7));
+    // The pedal still has a burst queued behind the kept frames.
+    let c = param_event(1.0);
+    pedal.0.lock().unwrap().pending_events.push_back(c.clone());
+
+    clear(&pedal);
+    let frames = dev.poll_event().unwrap();
+    assert_eq!(frames, vec![a.clone(), b.clone(), c.clone()], "arrival order, then the burst");
+    let w = written(&pedal);
+    let after_kept = packets::EVENT_REST_CURSOR + packets::event_cursor_advance(&a) + packets::event_cursor_advance(&b);
+    assert_eq!(w[0][11], 0x08);
+    assert_eq!(cursor_of(&w[0]), after_kept, "one ACK covers all kept frames");
+    assert_eq!(w[1][11], 0x08);
+    assert_eq!(cursor_of(&w[1]), after_kept + packets::event_cursor_advance(&c), "burst continues");
+}
+
+#[test]
+fn reopening_events_drops_kept_frames() {
+    let (mut dev, pedal) = connect();
+    dev.open_event_channel().unwrap();
+    arrives_before_next_answer(&pedal, param_event(0.75));
+    assert!(dev.change_preset(1, 7));
+
+    dev.open_event_channel().unwrap();
+    clear(&pedal);
+    assert!(dev.poll_event().unwrap().is_empty(), "frames of the old channel are gone");
+    let w = written(&pedal);
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0][11], 0x10, "plain keepalive poll");
+    assert_eq!(cursor_of(&w[0]), packets::EVENT_REST_CURSOR);
+}
+
 #[test]
 fn change_preset_uses_the_read_channel() {
     let (mut dev, pedal) = connect();
