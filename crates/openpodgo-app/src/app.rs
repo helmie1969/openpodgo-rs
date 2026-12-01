@@ -33,6 +33,19 @@ const ENDPOINT_W: f32 = 44.0;
 const CHAIN_WRITE_DELAY: Duration = Duration::from_millis(250);
 const REREAD_DELAY: Duration = Duration::from_millis(500);
 
+/// What to do with the editor when live sync is switched back on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ResumeAction {
+    /// Re-read the active preset: it may have changed on the pedal meanwhile.
+    Reread,
+    /// Keep the unsaved edits in the app; pedal changes made meanwhile are not taken over.
+    KeepEdits,
+}
+
+fn resume_action(modified: bool, has_editor: bool) -> ResumeAction {
+    if modified && has_editor { ResumeAction::KeepEdits } else { ResumeAction::Reread }
+}
+
 /// Deferred UI action, applied after painting (avoids borrowing self twice).
 type Action = Box<dyn FnOnce(&mut PodGoApp)>;
 
@@ -260,12 +273,7 @@ impl PodGoApp {
             }
             Msg::OpDone { op, ok } => self.on_op_done(op, ok),
             Msg::Event(ev) => self.on_device_event(ev),
-            Msg::LiveSync { active, error } => {
-                log::info!("live sync re-opened: {active}");
-                if let Some(e) = error {
-                    self.set_status(trf("status.error", &[("error", &e)]));
-                }
-            }
+            Msg::LiveSync { active, error } => self.on_live_sync_resumed(active, error),
         }
     }
 
@@ -328,6 +336,22 @@ impl PodGoApp {
     }
 
     // --- live sync -----------------------------------------------------------
+
+    /// Live sync was switched back on and the worker re-opened the event channel.
+    fn on_live_sync_resumed(&mut self, active: bool, error: Option<String>) {
+        if !active {
+            let e = error.unwrap_or_default();
+            self.set_status(trf("status.live_sync_failed", &[("error", &e)]));
+            return;
+        }
+        match resume_action(self.modified, self.editor.is_some()) {
+            ResumeAction::Reread => {
+                self.set_status(tr("status.live_sync_resumed"));
+                self.worker.send(Cmd::ReadActive { keep_selection: true });
+            }
+            ResumeAction::KeepEdits => self.set_status(tr("status.live_sync_resumed_kept")),
+        }
+    }
 
     fn on_device_event(&mut self, ev: DeviceEvent) {
         match ev {
@@ -2055,6 +2079,18 @@ fn fmt_g4(x: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resume_rereads_without_edits() {
+        assert_eq!(resume_action(false, true), ResumeAction::Reread);
+        // Nothing loaded yet: reading the active preset is always safe.
+        assert_eq!(resume_action(false, false), ResumeAction::Reread);
+    }
+
+    #[test]
+    fn resume_keeps_unsaved_edits() {
+        assert_eq!(resume_action(true, true), ResumeAction::KeepEdits);
+    }
 
     #[test]
     fn old_settings_without_zoom_load_with_default() {
