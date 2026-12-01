@@ -260,6 +260,12 @@ impl PodGoApp {
             }
             Msg::OpDone { op, ok } => self.on_op_done(op, ok),
             Msg::Event(ev) => self.on_device_event(ev),
+            Msg::LiveSync { active, error } => {
+                log::info!("live sync re-opened: {active}");
+                if let Some(e) = error {
+                    self.set_status(trf("status.error", &[("error", &e)]));
+                }
+            }
         }
     }
 
